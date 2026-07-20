@@ -143,9 +143,15 @@ export default function Home() {
       </div>
 
       <style jsx>{`
-        :global(:root) {
+        
+          :global(:root) {
           --navy: #0f172a;
           --teal: #36baad;
+        }
+
+        /* Add this to prevent 100vw from causing horizontal scrolling */
+        :global(body) {
+          overflow-x: hidden;
         }
 
         /* ---------- Whole-page animated dark gradient, full-bleed ---------- */
