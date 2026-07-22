@@ -69,6 +69,33 @@ export default function Home() {
 
   const displayData = credentials.length > 0 ? credentials : DUMMY_CREDENTIALS;
 
+  // 1. Calculate the total available and sold for each category from the current data
+  const categoryStats = displayData.reduce((acc, item) => {
+    const catSlug = item.categories?.slug || 'uncategorized'
+    
+    if (!acc[catSlug]) {
+      acc[catSlug] = { availableCount: 0, soldCount: 0 }
+    }
+    
+    if (item.status === 'available') acc[catSlug].availableCount += 1
+    if (item.status === 'sold') acc[catSlug].soldCount += 1
+    
+    return acc
+  }, {})
+
+  // 2. Inject these calculated totals back into each item
+  const enrichedData = displayData.map(item => {
+    const catSlug = item.categories?.slug || 'uncategorized'
+    return {
+      ...item,
+      categories: {
+        ...item.categories,
+        availableCount: categoryStats[catSlug].availableCount,
+        soldCount: categoryStats[catSlug].soldCount
+      }
+    }
+  })
+
   return (
     <Layout>
       <div className="page-bg">
@@ -123,10 +150,10 @@ export default function Home() {
             </div>
           ) : (
             <div className="credential-grid">
-              {displayData.map(item => (
-                <CredentialCard key={item.id} item={item} onBuy={handleBuy} />
-              ))}
-            </div>
+  {enrichedData.map(item => (
+    <CredentialCard key={item.id} item={item} onBuy={handleBuy} />
+  ))}
+</div>
           )}
         </section>
 
