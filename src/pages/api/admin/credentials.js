@@ -11,16 +11,15 @@ export default async function handler(req, res) {
     return res.status(405).json({ message: 'Method Not Allowed' })
   }
 
-  // Check the Masterkey sent in headers
   const authHeader = req.headers.authorization
   if (authHeader !== `Bearer ${process.env.NEXT_PUBLIC_ADMIN_MASTERKEY}`) {
     return res.status(401).json({ message: 'Unauthorized: Invalid Masterkey' })
   }
 
-  const { title, username, password, price } = req.body
+  const { title, username, password, price, category_id } = req.body
 
-  if (!title || !username || !password || !price) {
-    return res.status(400).json({ message: 'All fields are required' })
+  if (!title || !username || !password || !price || !category_id) {
+    return res.status(400).json({ message: 'All fields, including category, are required' })
   }
 
   try {
@@ -32,6 +31,7 @@ export default async function handler(req, res) {
           username, 
           password, 
           price: parseFloat(price),
+          category_id,
           status: 'available'
         }
       ])

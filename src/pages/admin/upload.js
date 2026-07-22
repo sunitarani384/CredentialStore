@@ -1,13 +1,23 @@
 // src/pages/admin/upload.js
-import { useState } from 'react'
-import { PlusCircle, Save } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { PlusCircle, Save, FolderTree } from 'lucide-react'
 import AdminLayout from '../../components/AdminLayout'
 import { supabase } from '../../lib/supabase'
 
 export default function AdminUpload() {
-  const [formData, setFormData] = useState({ title: '', username: '', password: '', price: '' })
+  const [formData, setFormData] = useState({ title: '', username: '', password: '', price: '', category_id: '' })
+  const [categories, setCategories] = useState([])
   const [status, setStatus] = useState({ type: '', msg: '' })
   const [loading, setLoading] = useState(false)
+
+  // Fetch categories on component mount
+  useEffect(() => {
+    async function fetchCategories() {
+      const { data } = await supabase.from('categories').select('*').order('name')
+      if (data) setCategories(data)
+    }
+    fetchCategories()
+  }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -15,20 +25,20 @@ export default function AdminUpload() {
     setStatus({ type: '', msg: '' })
 
     try {
-      const { error } = await supabase.from('credentials').insert([
-        { 
-          title: formData.title, 
-          username: formData.username, 
-          password: formData.password, 
-          price: parseFloat(formData.price),
-          status: 'available'
-        }
-      ])
+      const res = await fetch('/api/admin/credentials', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_ADMIN_MASTERKEY}`
+        },
+        body: JSON.stringify(formData)
+      })
 
-      if (error) throw error
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.message)
       
       setStatus({ type: 'success', msg: 'Credential published to marketplace successfully.' })
-      setFormData({ title: '', username: '', password: '', price: '' }) // reset
+      setFormData({ title: '', username: '', password: '', price: '', category_id: '' })
     } catch (err) {
       setStatus({ type: 'error', msg: err.message })
     } finally {
@@ -49,6 +59,7 @@ export default function AdminUpload() {
         <form onSubmit={handleSubmit} className="upload-form">
           <div className="form-section">
             <h3 className="section-title"><PlusCircle size={14}/> Display Information</h3>
+            
             <div className="input-row">
               <label>Public Title</label>
               <input 
@@ -59,16 +70,34 @@ export default function AdminUpload() {
                 required 
               />
             </div>
-            <div className="input-row">
-              <label>Price (₹)</label>
-              <input 
-                type="number" 
-                placeholder="0.00" 
-                step="0.01"
-                value={formData.price}
-                onChange={(e) => setFormData({...formData, price: e.target.value})}
-                required 
-              />
+
+            <div className="grid-2">
+              <div className="input-row">
+                <label>Category</label>
+                <div className="select-wrapper">
+                  <select 
+                    value={formData.category_id}
+                    onChange={(e) => setFormData({...formData, category_id: e.target.value})}
+                    required
+                  >
+                    <option value="" disabled>Select a category...</option>
+                    {categories.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="input-row">
+                <label>Price (₹)</label>
+                <input 
+                  type="number" 
+                  placeholder="0.00" 
+                  step="0.01"
+                  value={formData.price}
+                  onChange={(e) => setFormData({...formData, price: e.target.value})}
+                  required 
+                />
+              </div>
             </div>
           </div>
 
@@ -120,8 +149,14 @@ export default function AdminUpload() {
         .input-row { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
         .input-row:last-child { margin-bottom:0; }
         .input-row label { font-size:12px; font-weight:700; color:#64748b; }
-        .input-row input { padding:10px 12px; border:1px solid #cbd5e1; border-radius:4px; font-size:14px; outline:none; transition:border-color 0.2s; }
-        .input-row input:focus { border-color:#000080; }
+        
+        .input-row input, .select-wrapper select { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd5e1; border-radius:4px; font-size:14px; outline:none; transition:border-color 0.2s; background:#fff; }
+        .input-row input:focus, .select-wrapper select:focus { border-color:#000080; }
+        
+        .select-wrapper { position:relative; width:100%; }
+        .select-wrapper select { appearance:none; padding-right:32px; cursor:pointer; }
+        .select-wrapper::after { content:"▼"; position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:10px; color:#94a3b8; pointer-events:none; }
+        
         .mono-input { font-family:monospace; }
         
         .submit-btn { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:#000080; color:#fff; border:none; padding:16px; font-size:14px; font-weight:700; cursor:pointer; transition:background 0.2s; }

@@ -6,9 +6,9 @@ import CredentialCard from '../components/CredentialCard'
 import { supabase } from '../lib/supabase'
 
 const DUMMY_CREDENTIALS = [
-  { id: 'dummy-1234-abcd', title: 'Premium Design Assets Account', price: 499, status: 'available' },
-  { id: 'dummy-5678-efgh', title: 'SEO Tools Suite - Pro', price: 1499, status: 'available' },
-  { id: 'dummy-9012-ijkl', title: 'Cloud Storage 1TB', price: 999, status: 'sold' }
+  { id: 'dummy-1234-abcd', title: 'Premium Design Assets Account', price: 499, status: 'available', categories: { name: 'Design Assets', slug: 'design-assets' } },
+  { id: 'dummy-5678-efgh', title: 'SEO Tools Suite - Pro', price: 1499, status: 'available', categories: { name: 'Software Licenses', slug: 'software-licenses' } },
+  { id: 'dummy-9012-ijkl', title: 'Cloud Storage 1TB', price: 999, status: 'sold', categories: { name: 'Premium Accounts', slug: 'premium-accounts' } }
 ];
 
 const FEATURES = [
@@ -39,9 +39,10 @@ export default function Home() {
     try {
       const { data, error } = await supabase
         .from('credentials')
-        .select('id, title, price, status')
+        .select('id, title, price, status, created_at, categories(name, slug)')
         .order('status', { ascending: true })
         .order('created_at', { ascending: false })
+        .limit(12) // Limit on homepage for better performance
 
       if (error) throw error
       setCredentials(data || [])
@@ -53,6 +54,12 @@ export default function Home() {
   }
 
   const handleBuy = async (item) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) {
+      alert('Please login to purchase credentials.')
+      window.location.href = '/login'
+      return
+    }
     console.log('Initiating purchase for:', item.id)
   }
 

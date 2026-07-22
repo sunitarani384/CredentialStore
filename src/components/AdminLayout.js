@@ -1,7 +1,7 @@
 // src/components/AdminLayout.js
 import Head from 'next/head'
 import Link from 'next/link'
-import { LayoutDashboard, Upload, Activity, LogOut } from 'lucide-react'
+import { LayoutDashboard, Upload, Activity, LogOut, FolderTree } from 'lucide-react'
 
 export default function AdminLayout({ children, title }) {
   return (
@@ -18,6 +18,9 @@ export default function AdminLayout({ children, title }) {
         <nav className="sidebar-nav">
           <Link href="/admin" className="nav-item">
             <LayoutDashboard size={16} /> Dashboard
+          </Link>
+          <Link href="/admin/categories" className="nav-item">
+            <FolderTree size={16} /> Categories
           </Link>
           <Link href="/admin/upload" className="nav-item">
             <Upload size={16} /> Publish Credential
@@ -49,11 +52,10 @@ export default function AdminLayout({ children, title }) {
         .sidebar-header { padding:24px; border-bottom:1px solid #1e293b; }
         .brand-box { font-size:12px; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:#36baad; }
         .sidebar-nav { flex:1; padding:24px 12px; display:flex; flex-direction:column; gap:4px; }
-        /* Replace these two lines in your AdminLayout.js <style jsx> block */
-
-.sidebar-nav :global(.nav-item) { display:flex; align-items:center; gap:10px; padding:10px 12px; color:#cbd5e1; text-decoration:none; font-size:13px; font-weight:600; border-radius:6px; transition:all 0.2s; }
-.sidebar-nav :global(.nav-item:hover) { background:#1e293b; color:#fff; }
-        .nav-item:hover { background:#1e293b; color:#fff; }
+        
+        .sidebar-nav :global(.nav-item) { display:flex; align-items:center; gap:10px; padding:10px 12px; color:#cbd5e1; text-decoration:none; font-size:13px; font-weight:600; border-radius:6px; transition:all 0.2s; }
+        .sidebar-nav :global(.nav-item:hover) { background:#1e293b; color:#fff; }
+        
         .sidebar-footer { padding:24px 12px; border-top:1px solid #1e293b; }
         .logout-btn { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:transparent; border:1px solid #334155; color:#94a3b8; padding:10px; font-size:12px; font-weight:600; border-radius:6px; cursor:pointer; transition:all 0.2s; }
         .logout-btn:hover { background:#1e293b; color:#fff; }
