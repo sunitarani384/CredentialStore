@@ -3,26 +3,41 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { Menu, X, LogIn, LayoutDashboard, ShieldCheck } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
   const [session, setSession] = useState(null)
   const router = useRouter()
 
+  // Custom JWT Session Check
   useEffect(() => {
-    // Check active session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-    })
+    const checkSession = async () => {
+      try {
+        const res = await fetch('/api/user/profile')
+        if (res.ok) {
+          const data = await res.json()
+          setSession(data.user) // Set session if logged in
+        } else {
+          setSession(null) // Clear if unauthorized
+        }
+      } catch (err) {
+        setSession(null)
+      }
+    }
+    checkSession()
+  }, [router.asPath]) // Re-check whenever the user navigates
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-    })
-
-    return () => subscription.unsubscribe()
-  }, [])
+  // Handle Secure Logout
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+      setSession(null)
+      setIsOpen(false)
+      router.push('/')
+    } catch (error) {
+      console.error('Logout failed', error)
+    }
+  }
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -95,7 +110,7 @@ export default function Navbar() {
               <>
                 <Link href="/dashboard" className="overlay-link">My Assets</Link>
                 <button 
-                  onClick={() => supabase.auth.signOut()} 
+                  onClick={handleLogout} 
                   className="overlay-link text-left"
                 >
                   Secure Logout
@@ -121,7 +136,7 @@ export default function Navbar() {
           position: sticky; 
           top: 0; 
           z-index: 40; 
-          background: rgba(6, 32, 29, 0.85); /* Deep greenish tint instead of grayish navy */
+          background: rgba(6, 32, 29, 0.85);
           backdrop-filter: blur(12px); 
           -webkit-backdrop-filter: blur(12px);
           border-bottom: 1px solid rgba(54, 186, 173, 0.15); 
@@ -206,7 +221,7 @@ export default function Navbar() {
           left: 0; 
           width: 100%; 
           height: 100vh; 
-          background: #06201d; /* Deep Dark Green base */
+          background: #06201d; 
           background-image: radial-gradient(circle at 50% 10%, rgba(54,186,173,0.15), transparent 65%);
           z-index: 50; 
           display: flex; 
@@ -297,7 +312,7 @@ export default function Navbar() {
         /* RESPONSIVE QUERIES */
         @media (max-width: 768px) {
           .nav-actions { gap: 12px; }
-          .nav-text { display: none; } /* Hides text, keeps icon */
+          .nav-text { display: none; }
           .overlay-links :global(.overlay-link) { font-size: 24px; }
           :global(.nav-link) {
             background: rgba(54, 186, 173, 0.08);

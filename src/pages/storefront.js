@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Search, Filter, ChevronLeft, ChevronRight, SlidersHorizontal, ChevronDown, ChevronUp, FolderTree } from 'lucide-react'
 import Layout from '../components/Layout'
 import CredentialCard from '../components/CredentialCard'
+import CheckoutModal from '../components/CheckoutModal' // <-- ADD THIS
 import { supabase } from '../lib/supabase'
 
 const ITEMS_PER_PAGE = 20
@@ -26,6 +27,7 @@ export default function Storefront() {
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [totalCount, setTotalCount] = useState(0)
+  const [checkoutItem, setCheckoutItem] = useState(null)
 
   // Mobile Toggle State
   const [isFilterOpen, setIsFilterOpen] = useState(false)
@@ -114,14 +116,30 @@ export default function Storefront() {
     }, undefined, { shallow: true })
   }
 
+  // REPLACE your existing handleBuy with this:
   const handleBuy = async (item) => {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (!session) {
-      alert('Please login to purchase credentials.')
-      window.location.href = '/login'
-      return
+    try {
+      const res = await fetch('/api/user/profile')
+      if (!res.ok) {
+        alert('Please login to purchase credentials.')
+        router.push('/login?returnUrl=/storefront')
+        return
+      }
+      
+      const { user, walletBalance } = await res.json()
+      setCheckoutItem({ ...item, user, walletBalance })
+      
+    } catch (err) {
+      console.error('Auth check failed', err)
+      router.push('/login')
     }
-    console.log('Initiating checkout for', item.id)
+  }
+
+  // ADD this new function right below handleBuy:
+  const handleCheckoutSuccess = (message) => {
+    alert(message)
+    setCheckoutItem(null)
+    fetchCredentials() // Refresh grid to show as sold
   }
 
   const currentPage = parseInt(router.query.page) || 1
@@ -296,6 +314,17 @@ export default function Storefront() {
             <span className="page-link disabled">Next <ChevronRight size={16} /></span>
           )}
         </div>
+      )}
+
+      {/* ADD THIS BLOCK RIGHT BEFORE <style jsx> */}
+      {checkoutItem && (
+        <CheckoutModal 
+          item={checkoutItem}
+          user={checkoutItem.user}
+          walletBalance={checkoutItem.walletBalance}
+          onClose={() => setCheckoutItem(null)}
+          onSuccess={handleCheckoutSuccess}
+        />
       )}
 
       <style jsx>{`

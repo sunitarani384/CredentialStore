@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import Layout from '../components/Layout'
 import Hero from '../components/Hero'
 import CredentialCard from '../components/CredentialCard'
+import CheckoutModal from '../components/CheckoutModal'
 import { supabase } from '../lib/supabase'
 
 const DUMMY_CREDENTIALS = [
@@ -30,6 +31,7 @@ const STATS = [
 export default function Home() {
   const [credentials, setCredentials] = useState([])
   const [loading, setLoading] = useState(true)
+  const [checkoutItem, setCheckoutItem] = useState(null) // <-- ADD THIS
 
   useEffect(() => {
     fetchCredentials()
@@ -53,14 +55,30 @@ export default function Home() {
     }
   }
 
+  // REPLACE your existing handleBuy with this:
   const handleBuy = async (item) => {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (!session) {
-      alert('Please login to purchase credentials.')
+    try {
+      const res = await fetch('/api/user/profile')
+      if (!res.ok) {
+        alert('Please login to purchase credentials.')
+        window.location.href = '/login?returnUrl=/'
+        return
+      }
+      
+      const { user, walletBalance } = await res.json()
+      setCheckoutItem({ ...item, user, walletBalance })
+      
+    } catch (err) {
+      console.error('Auth check failed', err)
       window.location.href = '/login'
-      return
     }
-    console.log('Initiating purchase for:', item.id)
+  }
+
+  // ADD this new function right below handleBuy:
+  const handleCheckoutSuccess = (message) => {
+    alert(message)
+    setCheckoutItem(null)
+    fetchCredentials() // Refresh inventory to show as sold
   }
 
   const scrollToInventory = () => {
@@ -101,6 +119,26 @@ export default function Home() {
       <div className="page-bg">
         <Hero />
 
+        {/* Inventory */}
+        <section id="inventory" className="section">
+          <div className="store-header">
+            <h2>Available Inventory</h2>
+            <div className="store-meta">Live Updates</div>
+          </div>
+
+          {loading ? (
+            <div className="loading-grid">
+              {[1, 2, 3, 4].map(i => <div key={i} className="skel-card" />)}
+            </div>
+          ) : (
+            <div className="credential-grid">
+  {enrichedData.map(item => (
+    <CredentialCard key={item.id} item={item} onBuy={handleBuy} />
+  ))}
+</div>
+          )}
+        </section>
+
         {/* Trust badges strip */}
         <div className="trust-strip">
           <div className="trust-item"><span className="dot" />Verified Accounts</div>
@@ -137,25 +175,7 @@ export default function Home() {
           ))}
         </section>
 
-        {/* Inventory */}
-        <section id="inventory" className="section">
-          <div className="store-header">
-            <h2>Available Inventory</h2>
-            <div className="store-meta">Live Updates</div>
-          </div>
-
-          {loading ? (
-            <div className="loading-grid">
-              {[1, 2, 3, 4].map(i => <div key={i} className="skel-card" />)}
-            </div>
-          ) : (
-            <div className="credential-grid">
-  {enrichedData.map(item => (
-    <CredentialCard key={item.id} item={item} onBuy={handleBuy} />
-  ))}
-</div>
-          )}
-        </section>
+        
 
         {/* CTA */}
         <section className="cta-section">
@@ -175,6 +195,17 @@ export default function Home() {
           </div>
         </section>
       </div>
+
+      {/* ADD THIS BLOCK RIGHT BEFORE <style jsx> */}
+      {checkoutItem && (
+        <CheckoutModal 
+          item={checkoutItem}
+          user={checkoutItem.user}
+          walletBalance={checkoutItem.walletBalance}
+          onClose={() => setCheckoutItem(null)}
+          onSuccess={handleCheckoutSuccess}
+        />
+      )}
 
       <style jsx>{`
         

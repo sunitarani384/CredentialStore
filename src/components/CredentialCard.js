@@ -24,17 +24,19 @@ export default function CredentialCard({ item, onBuy }) {
       </div>
       
       <div className="cc-body">
-        {/* Replaced Unique ID with Highlighted Category Stats */}
-        <div className="cc-category-stats">
-          <div className="stat-highlight available-stat" title="Total available in this category">
-            <Package size={12} />
-            <span>{availableCount} Available</span>
+        {/* Only show category stats if the item is available */}
+        {isAvailable && (
+          <div className="cc-category-stats">
+            <div className="stat-highlight available-stat" title="Total available in this category">
+              <Package size={12} />
+              <span>{availableCount} Available</span>
+            </div>
+            <div className="stat-highlight sold-stat" title="Total sold in this category">
+              <CheckCircle size={12} />
+              <span>{soldCount} Sold</span>
+            </div>
           </div>
-          <div className="stat-highlight sold-stat" title="Total sold in this category">
-            <CheckCircle size={12} />
-            <span>{soldCount} Sold</span>
-          </div>
-        </div>
+        )}
 
         {!isAvailable && (
           <div className="cc-sold-msg">
@@ -51,7 +53,7 @@ export default function CredentialCard({ item, onBuy }) {
           onClick={() => onBuy(item)}
         >
           <ShoppingCart size={14} />
-          {isAvailable ? 'Buy via Razorpay' : 'Unavailable'}
+          {isAvailable ? 'Secure Checkout' : 'Unavailable'}
         </button>
       </div>
 

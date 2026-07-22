@@ -1,7 +1,7 @@
 // src/components/AdminLayout.js
 import Head from 'next/head'
 import Link from 'next/link'
-import { LayoutDashboard, Upload, Activity, LogOut, FolderTree } from 'lucide-react'
+import { LayoutDashboard, Upload, Users, LogOut, FolderTree, File } from 'lucide-react' // Swapped Activity for Users
 
 export default function AdminLayout({ children, title }) {
   return (
@@ -25,8 +25,12 @@ export default function AdminLayout({ children, title }) {
           <Link href="/admin/upload" className="nav-item">
             <Upload size={16} /> Publish Credential
           </Link>
-          <Link href="/admin/analytics" className="nav-item">
-            <Activity size={16} /> Analytics
+          <Link href="/admin/requests" className="nav-item">
+            <File size={16} /> Requests
+          </Link>
+          <Link href="/admin/users" className="nav-item">
+            {/* UPDATED: Changed to Users icon and "Clients" label */}
+            <Users size={16} /> Clients
           </Link>
         </nav>
 
