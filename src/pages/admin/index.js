@@ -1,18 +1,44 @@
 // src/pages/admin/index.js
 import { useState, useEffect } from 'react'
-import { KeyRound, ShieldAlert } from 'lucide-react'
+import { useRouter } from 'next/router'
+import { KeyRound, ShieldAlert, Package, FolderTree, Ticket, Users, ArrowUpRight, IndianRupee, TrendingUp, CheckCircle2 } from 'lucide-react'
 import AdminLayout from '../../components/AdminLayout'
 import { supabase } from '../../lib/supabase'
 
 export default function AdminDashboard() {
+  const router = useRouter()
   const [auth, setAuth] = useState(false)
   const [key, setKey] = useState('')
-  const [credentials, setCredentials] = useState([])
   const [loading, setLoading] = useState(true)
+  
+  // Table Data State
+  const [credentials, setCredentials] = useState([])
+  const [soldInventory, setSoldInventory] = useState([])
+
+  // Stats State
+  const [stats, setStats] = useState({
+    totalInventory: 0,
+    categoriesCount: 0,
+    pendingRequests: 0,
+    totalClients: 0,
+    totalEarning: 0,
+    todayEarning: 0
+  })
+
+  // Check for active session on component mount
+  useEffect(() => {
+    if (sessionStorage.getItem('admin_authenticated') === 'true') {
+      setAuth(true)
+      fetchData()
+    } else {
+      setLoading(false)
+    }
+  }, [])
 
   const handleLogin = (e) => {
     e.preventDefault()
     if (key === process.env.NEXT_PUBLIC_ADMIN_MASTERKEY) {
+      sessionStorage.setItem('admin_authenticated', 'true')
       setAuth(true)
       fetchData()
     } else {
@@ -22,9 +48,77 @@ export default function AdminDashboard() {
 
   async function fetchData() {
     setLoading(true)
-    const { data } = await supabase.from('credentials').select('*').order('created_at', { ascending: false })
-    setCredentials(data || [])
-    setLoading(false)
+    try {
+      // 1. Fetch Recent Credentials Inventory (Latest 10)
+      const { data: credsData } = await supabase
+        .from('credentials')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(10)
+
+      setCredentials(credsData || [])
+
+      // 1b. Fetch Latest SOLD Inventory (Latest 10)
+      const { data: soldData } = await supabase
+        .from('credentials')
+        .select('*')
+        .eq('status', 'sold')
+        .order('created_at', { ascending: false })
+        .limit(10)
+
+      setSoldInventory(soldData || [])
+
+      // 2. Fetch Categories Count
+      const { count: catCount } = await supabase
+        .from('categories')
+        .select('id', { count: 'exact', head: true })
+
+      // 3. Fetch Pending Support Requests Count
+      const { count: reqCount } = await supabase
+        .from('support_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+
+      // 4. Fetch Registered Clients Count
+      const { count: usersCount } = await supabase
+        .from('custom_users')
+        .select('id', { count: 'exact', head: true })
+
+      // 5. Fetch & Calculate Actual Earnings (Wallet Recharges Only)
+      const { data: rechargeData } = await supabase
+        .from('transactions')
+        .select('amount, created_at')
+        .eq('type', 'recharge')
+
+      let totalEarning = 0
+      let todayEarning = 0
+
+      if (rechargeData) {
+        // Get today's date string in YYYY-MM-DD format
+        const todayStr = new Date().toISOString().split('T')[0]
+        
+        rechargeData.forEach(tx => {
+          const amt = parseFloat(tx.amount) || 0
+          totalEarning += amt
+          if (tx.created_at.startsWith(todayStr)) {
+            todayEarning += amt
+          }
+        })
+      }
+
+      setStats({
+        totalInventory: credsData?.length || 0, // Fallback logic (could also run a separate count query for accuracy)
+        categoriesCount: catCount || 0,
+        pendingRequests: reqCount || 0,
+        totalClients: usersCount || 0,
+        totalEarning,
+        todayEarning
+      })
+    } catch (err) {
+      console.error('Error fetching admin stats:', err)
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (!auth) {
@@ -59,53 +153,232 @@ export default function AdminDashboard() {
   }
 
   return (
-    <AdminLayout title="Inventory Overview">
-      <div className="admin-table-container">
-        <div className="table-header">
-          <div className="th-col">Title</div>
-          <div className="th-col">Price</div>
-          <div className="th-col">Status</div>
-          <div className="th-col">Added</div>
-        </div>
+    <AdminLayout title="System Overview">
+      {/* --- CLICKABLE STAT CARDS --- */}
+      <div className="stats-grid">
         
-        {loading ? (
-          <div className="tr-skel" />
-        ) : (
-          credentials.map(item => (
-            <div key={item.id} className="table-row">
-              <div className="td-col td-title">
-                {item.title}
-                <span className="td-id">{item.id.split('-')[0]}</span>
-              </div>
-              <div className="td-col font-mono">₹{item.price}</div>
-              <div className="td-col">
-                <span className={`status-badge ${item.status === 'available' ? 'bg-green' : 'bg-red'}`}>
-                  {item.status}
-                </span>
-              </div>
-              <div className="td-col font-mono text-xs">
-                {new Date(item.created_at).toLocaleDateString()}
-              </div>
+        <div className="stat-card c-blue" onClick={() => router.push('/admin/upload')}>
+          <div className="sc-header">
+            <span className="sc-icon blue-bg"><Package size={18} /></span>
+            <span className="sc-action"><ArrowUpRight size={14} /> Publish</span>
+          </div>
+          <div className="sc-body">
+            <span className="sc-value">{stats.totalInventory}</span>
+            <span className="sc-label">Total Inventory Assets</span>
+          </div>
+        </div>
+
+        <div className="stat-card c-teal" onClick={() => router.push('/admin/categories')}>
+          <div className="sc-header">
+            <span className="sc-icon teal-bg"><FolderTree size={18} /></span>
+            <span className="sc-action"><ArrowUpRight size={14} /> Manage</span>
+          </div>
+          <div className="sc-body">
+            <span className="sc-value">{stats.categoriesCount}</span>
+            <span className="sc-label">Active Categories</span>
+          </div>
+        </div>
+
+        <div className="stat-card c-red" onClick={() => router.push('/admin/requests')}>
+          <div className="sc-header">
+            <span className="sc-icon red-bg"><Ticket size={18} /></span>
+            <span className="sc-action"><ArrowUpRight size={14} /> View Desk</span>
+          </div>
+          <div className="sc-body">
+            <span className="sc-value">{stats.pendingRequests}</span>
+            <span className="sc-label">Pending Tickets</span>
+          </div>
+        </div>
+
+        <div className="stat-card c-navy" onClick={() => router.push('/admin/users')}>
+          <div className="sc-header">
+            <span className="sc-icon navy-bg"><Users size={18} /></span>
+            <span className="sc-action"><ArrowUpRight size={14} /> Directory</span>
+          </div>
+          <div className="sc-body">
+            <span className="sc-value">{stats.totalClients}</span>
+            <span className="sc-label">Registered Clients</span>
+          </div>
+        </div>
+
+        <div className="stat-card c-green" onClick={() => router.push('/admin/earnings')}>
+          <div className="sc-header">
+            <span className="sc-icon green-bg"><IndianRupee size={18} /></span>
+            <span className="sc-action"><ArrowUpRight size={14} /> Ledger</span>
+          </div>
+          <div className="sc-body">
+            <span className="sc-value">₹{stats.totalEarning.toLocaleString('en-IN')}</span>
+            <span className="sc-label">Total Realized Revenue</span>
+          </div>
+        </div>
+
+        <div className="stat-card c-purple" onClick={() => router.push('/admin/earnings')}>
+          <div className="sc-header">
+            <span className="sc-icon purple-bg"><TrendingUp size={18} /></span>
+            <span className="sc-action"><ArrowUpRight size={14} /> Ledger</span>
+          </div>
+          <div className="sc-body">
+            <span className="sc-value">₹{stats.todayEarning.toLocaleString('en-IN')}</span>
+            <span className="sc-label">Today's Revenue</span>
+          </div>
+        </div>
+
+      </div>
+
+      {/* --- SIDE-BY-SIDE TABLES --- */}
+      <div className="tables-grid">
+        
+        {/* TABLE 1: RECENT LISTINGS */}
+        <div className="table-wrapper">
+          <div className="table-section-title">
+            <h3><Package size={16} /> Latest Inventory (Top 10)</h3>
+          </div>
+          <div className="admin-table-container">
+            <div className="table-header">
+              <div className="th-col">Asset Title</div>
+              <div className="th-col">Price</div>
+              <div className="th-col">Status</div>
             </div>
-          ))
-        )}
+            
+            {loading ? (
+              <div className="tr-skel" />
+            ) : credentials.length === 0 ? (
+              <div className="empty-row">No assets published yet.</div>
+            ) : (
+              credentials.map(item => (
+                <div key={item.id} className="table-row">
+                  <div className="td-col td-title">
+                    {item.title}
+                    <span className="td-id">{item.id.split('-')[0].toUpperCase()}</span>
+                  </div>
+                  <div className="td-col font-mono amount-text">₹{item.price}</div>
+                  <div className="td-col">
+                    <span className={`status-badge ${item.status === 'available' ? 'bg-green' : 'bg-red'}`}>
+                      {item.status}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* TABLE 2: RECENTLY SOLD */}
+        <div className="table-wrapper">
+          <div className="table-section-title">
+            <h3><CheckCircle2 size={16} /> Latest Sold Assets (Top 10)</h3>
+          </div>
+          <div className="admin-table-container">
+            <div className="table-header">
+              <div className="th-col">Asset Title</div>
+              <div className="th-col">Price</div>
+              <div className="th-col">Status</div>
+            </div>
+            
+            {loading ? (
+              <div className="tr-skel" />
+            ) : soldInventory.length === 0 ? (
+              <div className="empty-row">No assets sold yet.</div>
+            ) : (
+              soldInventory.map(item => (
+                <div key={item.id} className="table-row">
+                  <div className="td-col td-title">
+                    {item.title}
+                    <span className="td-id">UID: {item.id.split('-')[0].toUpperCase()}</span>
+                  </div>
+                  <div className="td-col font-mono amount-text">₹{item.price}</div>
+                  <div className="td-col">
+                    <span className="status-badge bg-red">SOLD</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
       </div>
 
       <style jsx>{`
-        .admin-table-container { background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; }
-        .table-header { display:grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap:16px; padding:12px 20px; background:#f8fafc; border-bottom:2px solid #e2e8f0; font-size:11px; font-weight:700; text-transform:uppercase; color:#64748b; letter-spacing:0.05em; }
-        .table-row { display:grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap:16px; padding:16px 20px; border-bottom:1px solid #f1f5f9; align-items:center; }
+        /* COLORFUL SAAS STAT CARDS */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 36px; }
+        
+        .stat-card { background: #fff; border-radius: 10px; padding: 20px; cursor: pointer; transition: all 0.2s ease; position: relative; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02), 0 2px 4px -1px rgba(0,0,0,0.02); display: flex; flex-direction: column; justify-content: space-between; border: 1px solid #f1f5f9; }
+        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); border-color: #e2e8f0; }
+        
+        /* Top border accents */
+        .stat-card.c-blue::before { background: #0ea5e9; }
+        .stat-card.c-teal::before { background: #14b8a6; }
+        .stat-card.c-red::before { background: #ef4444; }
+        .stat-card.c-navy::before { background: #312e81; }
+        .stat-card.c-green::before { background: #10b981; }
+        .stat-card.c-purple::before { background: #8b5cf6; }
+        
+        .sc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .sc-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+        .blue-bg { background: #e0f2fe; color: #0284c7; }
+        .teal-bg { background: #ccfbf1; color: #0d9488; }
+        .red-bg { background: #fee2e2; color: #dc2626; }
+        .navy-bg { background: #e0e7ff; color: #3730a3; }
+        .green-bg { background: #dcfce7; color: #059669; }
+        .purple-bg { background: #f3e8ff; color: #9333ea; }
+        
+        .sc-action { display: flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; transition: color 0.2s; }
+        .stat-card:hover .sc-action { color: #0f172a; }
+
+        .sc-body { display: flex; flex-direction: column; gap: 4px; }
+        .sc-value { font-size: 28px; font-weight: 900; color: #0f172a; line-height: 1; letter-spacing: -0.02em; }
+        .sc-label { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+
+        /* SIDE-BY-SIDE TABLES GRID */
+        .tables-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .table-wrapper { min-width: 0; }
+        
+        .table-section-title { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
+        .table-section-title h3 { margin: 0; font-size: 14px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 8px; }
+
+        /* TABLE STYLES */
+        .admin-table-container { background:#fff; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+        .table-header { display:grid; grid-template-columns: 2fr 1fr 1fr; gap:16px; padding:12px 20px; background:#f8fafc; border-bottom:1px solid #e2e8f0; font-size:11px; font-weight:800; text-transform:uppercase; color:#64748b; letter-spacing:0.05em; }
+        .table-row { display:grid; grid-template-columns: 2fr 1fr 1fr; gap:16px; padding:16px 20px; border-bottom:1px solid #f1f5f9; align-items:center; transition: background 0.2s; }
+        .table-row:hover { background: #f8fafc; }
         .table-row:last-child { border-bottom:none; }
-        .td-col { font-size:13px; color:#0f172a; font-weight:500; }
+        
+        .td-col { font-size:13px; color:#0f172a; font-weight:600; }
         .td-title { display:flex; flex-direction:column; gap:4px; }
-        .td-id { font-size:10px; color:#94a3b8; font-family:monospace; }
+        .td-id { font-size:10px; color:#94a3b8; font-family:monospace; font-weight: 700; letter-spacing: 0.05em; }
+        
         .font-mono { font-family:monospace; }
-        .text-xs { font-size:11px; color:#64748b; }
-        .status-badge { font-size:10px; font-weight:800; text-transform:uppercase; padding:4px 8px; border-radius:4px; letter-spacing:0.05em; }
-        .bg-green { background:#dcfce7; color:#059669; }
-        .bg-red { background:#fee2e2; color:#dc2626; }
+        .amount-text { color: #059669; font-weight: 800; font-size: 14px; }
+        
+        .status-badge { font-size:10px; font-weight:800; text-transform:uppercase; padding:4px 8px; border-radius:4px; letter-spacing:0.05em; width: fit-content; }
+        .bg-green { background:#dcfce7; color:#059669; border: 1px solid #bbf7d0; }
+        .bg-red { background:#fee2e2; color:#dc2626; border: 1px solid #fecaca; }
+        
         .tr-skel { height:40px; margin:16px; background:#f1f5f9; border-radius:4px; animation:shimmer 1.5s infinite; }
+        .empty-row { padding: 48px; text-align: center; color: #94a3b8; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+        
         @keyframes shimmer { 0%,100%{opacity:1}50%{opacity:0.5} }
+
+        /* RESPONSIVE LAYOUT */
+        @media (max-width: 1024px) {
+          .tables-grid { grid-template-columns: 1fr; }
+        }
+        
+        @media (max-width: 640px) {
+          /* Mobile: 2 Column Stats Grid */
+          .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+          .stat-card { padding: 16px; }
+          .sc-icon { width: 32px; height: 32px; }
+          .sc-icon svg { width: 16px; height: 16px; }
+          .sc-action { font-size: 10px; }
+          .sc-value { font-size: 22px; }
+          .sc-label { font-size: 9px; }
+          
+          /* Mobile: Adjust Tables */
+          .table-header, .table-row { grid-template-columns: 1.5fr 1fr; padding: 12px 16px; }
+          .table-header .th-col:nth-child(3), .table-row .td-col:nth-child(3) { display: none; /* Hide status column on ultra small screens */ }
+        }
       `}</style>
     </AdminLayout>
   )

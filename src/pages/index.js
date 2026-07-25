@@ -44,7 +44,7 @@ export default function Home() {
         .select('id, title, price, status, created_at, categories(name, slug)')
         .order('status', { ascending: true })
         .order('created_at', { ascending: false })
-        .limit(12) // Limit on homepage for better performance
+        .limit(6) // Show only latest 6 on homepage
 
       if (error) throw error
       setCredentials(data || [])
@@ -128,14 +128,21 @@ export default function Home() {
 
           {loading ? (
             <div className="loading-grid">
-              {[1, 2, 3, 4].map(i => <div key={i} className="skel-card" />)}
+              {[1, 2, 3, 4, 5, 6].map(i => <div key={i} className="skel-card" />)}
             </div>
           ) : (
-            <div className="credential-grid">
-  {enrichedData.map(item => (
-    <CredentialCard key={item.id} item={item} onBuy={handleBuy} />
-  ))}
-</div>
+            <>
+              <div className="credential-grid">
+                {enrichedData.slice(0, 6).map(item => (
+                  <CredentialCard key={item.id} item={item} onBuy={handleBuy} />
+                ))}
+              </div>
+              <div className="view-more-container">
+                <button className="btn-outline" onClick={() => window.location.href = '/storefront'}>
+                  Browse More Credentials
+                </button>
+              </div>
+            </>
           )}
         </section>
 
@@ -354,6 +361,8 @@ export default function Home() {
         .credential-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:24px; }
         .loading-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:24px; }
         .skel-card { height:180px; background:rgba(255,255,255,0.06); border-radius:8px; animation:shimmer 1.5s ease-in-out infinite; }
+        
+        .view-more-container { display: flex; justify-content: center; margin-top: 36px; }
 
         /* ---------- CTA ---------- */
         .cta-section {

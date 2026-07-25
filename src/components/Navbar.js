@@ -113,7 +113,7 @@ export default function Navbar() {
                   onClick={handleLogout} 
                   className="overlay-link text-left"
                 >
-                  Secure Logout
+                  Logout
                 </button>
               </>
             ) : (
