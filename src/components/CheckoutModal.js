@@ -1,10 +1,24 @@
 // src/components/CheckoutModal.js
 import { useState, useEffect } from 'react'
-import { X, Wallet, CreditCard, ShieldCheck, AlertCircle } from 'lucide-react'
+import { useRouter } from 'next/router'
+import { X, Wallet, CreditCard, ShieldCheck, AlertCircle, CheckCircle, ArrowRight } from 'lucide-react'
 
 export default function CheckoutModal({ item, user, walletBalance, onClose, onSuccess }) {
+  const router = useRouter()
   const [processing, setProcessing] = useState(false)
   const [error, setError] = useState(null)
+  
+  // NEW STATES: For Wallet Confirmation and Success UI
+  const [confirmWallet, setConfirmWallet] = useState(false)
+  const [showSuccess, setShowSuccess] = useState(false)
+
+  // Calculate actual amount (handles both single items and bulk selected items)
+  const amountToPay = Number(item.finalPrice || item.price)
+  // NEW: Extract all selected IDs, fallback to single item.id
+  const selectedItemIds = item.selectedCredentials ? item.selectedCredentials.map(c => c.id) : [item.id]
+  
+  const canUseWallet = walletBalance >= amountToPay
+  const remainingBalance = walletBalance - amountToPay
 
   // Ensure Razorpay script is loaded
   useEffect(() => {
@@ -24,11 +38,14 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
       const res = await fetch('/api/wallet/purchase', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ itemId: item.id, paymentMethod: 'wallet' })
+        // NEW: Send the array of IDs instead of a single string
+        body: JSON.stringify({ itemIds: selectedItemIds, paymentMethod: 'wallet' })
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.message)
-      onSuccess(data.message)
+      
+      // Show Premium Success UI instead of immediately closing
+      setShowSuccess(true)
     } catch (err) {
       setError(err.message)
       setProcessing(false)
@@ -41,13 +58,12 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
 
     const options = {
       key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-      amount: item.price * 100,
+      amount: amountToPay * 100,
       currency: 'INR',
       name: 'Corporate Assets',
       description: item.title,
-      // ADD THIS NOTES OBJECT:
       notes: {
-        credentialId: item.id,
+        credentialIds: selectedItemIds.join(',').substring(0, 255), // Store as comma-separated string
         userId: user.id
       },
       
@@ -57,14 +73,16 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-              itemId: item.id, 
+              itemIds: selectedItemIds, // NEW: Send the array of IDs here too
               paymentMethod: 'razorpay',
               razorpay_payment_id: response.razorpay_payment_id
             })
           })
           const data = await res.json()
           if (!res.ok) throw new Error(data.message)
-          onSuccess(data.message)
+          
+          // Show Premium Success UI instead of immediately closing
+          setShowSuccess(true)
         } catch (err) {
           setError(err.message)
           setProcessing(false)
@@ -81,54 +99,134 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
     rzp.open()
   }
 
-  const canUseWallet = walletBalance >= item.price
+  const handleFinish = () => {
+    onSuccess('Redirecting to your workspace...')
+    router.push('/dashboard')
+  }
 
   return (
     <div className="modal-overlay">
       <div className="modal-content">
-        <div className="modal-header">
-          <div className="mh-title"><ShieldCheck size={16} /> Secure Checkout</div>
-          <button onClick={onClose} className="close-btn"><X size={18} /></button>
-        </div>
+        
+        {/* Only show header if NOT in success state */}
+        {!showSuccess && (
+          <div className="modal-header">
+            <div className="mh-title"><ShieldCheck size={16} /> Secure Checkout</div>
+            <button onClick={onClose} className="close-btn" disabled={processing}><X size={18} /></button>
+          </div>
+        )}
 
         <div className="modal-body">
           {error && <div className="error-banner"><AlertCircle size={14}/> {error}</div>}
 
-          <div className="order-summary">
-            <div className="os-label">Order Summary</div>
-            <h3 className="os-title">{item.title}</h3>
-            <div className="os-price">₹{item.price.toLocaleString('en-IN')}</div>
-          </div>
-
-          <div className="payment-options">
-            <button 
-              onClick={handleWalletPurchase} 
-              disabled={!canUseWallet || processing}
-              className={`pay-btn wallet-btn ${!canUseWallet ? 'disabled' : ''}`}
-            >
-              <div className="btn-content">
-                <Wallet size={16} />
-                <span>Pay via Corporate Wallet</span>
+          {showSuccess ? (
+            /* --- SUCCESS UI --- */
+            <div className="success-view">
+              <div className="success-icon-wrap">
+                <div className="pulse-ring"></div>
+                <CheckCircle size={48} color="#059669" />
               </div>
-              <div className="btn-meta">
-                Balance: ₹{walletBalance.toLocaleString('en-IN')}
-                {!canUseWallet && ' (Insufficient)'}
+              <h3 className="sv-title">Payment Successful!</h3>
+              <p className="sv-desc">Your transaction is complete. The credentials have been securely added to your asset vault.</p>
+              
+              <div className="payment-options">
+                <button onClick={handleFinish} className="pay-btn wallet-btn">
+                  <div className="btn-content">
+                    <span>Go to Dashboard</span>
+                    <ArrowRight size={16} />
+                  </div>
+                </button>
               </div>
-            </button>
+            </div>
 
-            <div className="divider"><span>OR</span></div>
-
-            <button 
-              onClick={handleRazorpayPurchase} 
-              disabled={processing}
-              className="pay-btn rzp-btn"
-            >
-              <div className="btn-content">
-                <CreditCard size={16} />
-                <span>Pay via Razorpay</span>
+          ) : confirmWallet ? (
+            /* --- WALLET CONFIRMATION UI --- */
+            <div className="confirm-view">
+              <div className="os-label" style={{ textAlign: 'center', marginBottom: '16px' }}>Wallet Confirmation</div>
+              
+              <div className="wallet-confirm-box">
+                <div className="wc-row">
+                  <span>Current Balance</span>
+                  <span className="fw-bold">₹{walletBalance.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="wc-row deduct">
+                  <span>Amount to Deduct</span>
+                  <span className="fw-bold">- ₹{amountToPay.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="wc-divider"></div>
+                <div className="wc-row final">
+                  <span>Remaining Balance</span>
+                  <span className="fw-bold">₹{remainingBalance.toLocaleString('en-IN')}</span>
+                </div>
               </div>
-            </button>
-          </div>
+
+              <div className="payment-options" style={{ marginTop: '24px' }}>
+                <button 
+                  onClick={handleWalletPurchase} 
+                  disabled={processing}
+                  className="pay-btn wallet-btn"
+                >
+                  <div className="btn-content">
+                    <ShieldCheck size={16} />
+                    <span>{processing ? 'Processing...' : `Confirm & Pay ₹${amountToPay.toLocaleString('en-IN')}`}</span>
+                  </div>
+                </button>
+                <button 
+                  onClick={() => setConfirmWallet(false)} 
+                  disabled={processing}
+                  className="pay-btn cancel-btn"
+                >
+                  <div className="btn-content">
+                    <span>Cancel</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+          ) : (
+            /* --- DEFAULT CHECKOUT UI --- */
+            <>
+              <div className="order-summary">
+                <div className="os-label">Order Summary</div>
+                <h3 className="os-title">{item.title}</h3>
+                <div className="os-price">₹{amountToPay.toLocaleString('en-IN')}</div>
+                {item.selectedQuantity > 1 && (
+                  <div className="os-qty-badge">{item.selectedQuantity} Items Selected</div>
+                )}
+              </div>
+
+              <div className="payment-options">
+                <button 
+                  onClick={() => setConfirmWallet(true)} 
+                  disabled={!canUseWallet || processing}
+                  className={`pay-btn wallet-btn ${!canUseWallet ? 'disabled' : ''}`}
+                >
+                  <div className="btn-content">
+                    <Wallet size={16} />
+                    <span>Pay via Corporate Wallet</span>
+                  </div>
+                  <div className="btn-meta">
+                    Balance: ₹{walletBalance.toLocaleString('en-IN')}
+                    {!canUseWallet && ' (Insufficient)'}
+                  </div>
+                </button>
+
+                <div className="divider"><span>OR</span></div>
+
+                <button 
+                  onClick={handleRazorpayPurchase} 
+                  disabled={processing}
+                  className="pay-btn rzp-btn"
+                >
+                  <div className="btn-content">
+                    <CreditCard size={16} />
+                    <span>Pay via Razorpay</span>
+                  </div>
+                </button>
+              </div>
+            </>
+          )}
+
         </div>
       </div>
 
@@ -139,16 +237,33 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
         .modal-header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; background:#f8fafc; border-bottom:1px solid #e2e8f0; }
         .mh-title { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; text-transform:uppercase; color:#0f172a; letter-spacing:0.05em; }
         .close-btn { background:none; border:none; color:#64748b; cursor:pointer; padding:0; display:flex; transition:color 0.2s; }
-        .close-btn:hover { color:#dc2626; }
+        .close-btn:hover:not(:disabled) { color:#dc2626; }
+        .close-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
         .modal-body { padding:24px; }
         
         .error-banner { display:flex; align-items:center; gap:8px; background:#fee2e2; color:#dc2626; padding:12px; font-size:12px; font-weight:600; border-radius:4px; margin-bottom:20px; }
         
-        .order-summary { background:#f8fafc; border:1px solid #e2e8f0; padding:20px; border-radius:6px; margin-bottom:24px; text-align:center; }
+        .order-summary { background:#f8fafc; border:1px solid #e2e8f0; padding:20px; border-radius:6px; margin-bottom:24px; text-align:center; position: relative; }
         .os-label { font-size:10px; font-weight:800; text-transform:uppercase; color:#64748b; letter-spacing:0.05em; margin-bottom:8px; }
         .os-title { font-size:16px; font-weight:700; color:#0f172a; margin:0 0 12px; }
         .os-price { font-size:24px; font-weight:900; color:#000080; }
+        .os-qty-badge { display: inline-block; background: #e0e7ff; color: #3730a3; font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 4px 8px; border-radius: 4px; margin-top: 8px; }
+
+        /* WALLET CONFIRM BOX */
+        .wallet-confirm-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .wc-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #64748b; font-weight: 600; }
+        .wc-row.deduct { color: #dc2626; }
+        .wc-row.final { font-size: 15px; color: #0f172a; }
+        .wc-divider { border-bottom: 1px dashed #cbd5e1; margin: 4px 0; }
+        .fw-bold { font-weight: 800; }
+
+        /* SUCCESS VIEW */
+        .success-view { text-align: center; padding: 16px 0 0; }
+        .success-icon-wrap { position: relative; width: 80px; height: 80px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; }
+        .pulse-ring { position: absolute; inset: 0; border-radius: 50%; background: #dcfce7; animation: pulse 2s infinite; z-index: -1; }
+        .sv-title { font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 8px; letter-spacing: -0.02em; }
+        .sv-desc { font-size: 13px; color: #64748b; line-height: 1.5; margin: 0 0 32px; }
 
         .payment-options { display:flex; flex-direction:column; gap:16px; }
         
@@ -164,11 +279,15 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
         .rzp-btn:hover:not(:disabled) { border-color:#000080; color:#000080; background:#f8fafc; }
         .rzp-btn:disabled { opacity:0.6; cursor:not-allowed; }
 
+        .cancel-btn { background: #fff; border-color: #fecaca; color: #dc2626; }
+        .cancel-btn:hover:not(:disabled) { background: #fee2e2; }
+
         .divider { display:flex; align-items:center; text-align:center; margin:8px 0; }
         .divider::before, .divider::after { content:''; flex:1; border-bottom:1px solid #e2e8f0; }
         .divider span { padding:0 10px; color:#94a3b8; font-size:10px; font-weight:800; letter-spacing:0.05em; }
 
         @keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes pulse { 0% { transform: scale(0.8); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
       `}</style>
     </div>
   )

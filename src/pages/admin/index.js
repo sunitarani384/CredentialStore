@@ -49,7 +49,7 @@ export default function AdminDashboard() {
   async function fetchData() {
     setLoading(true)
     try {
-      // 1. Fetch Recent Credentials Inventory (Latest 10)
+      // 1. Fetch Recent Credentials Inventory (Latest 10 for the table)
       const { data: credsData } = await supabase
         .from('credentials')
         .select('*')
@@ -58,7 +58,7 @@ export default function AdminDashboard() {
 
       setCredentials(credsData || [])
 
-      // 1b. Fetch Latest SOLD Inventory (Latest 10)
+      // 1b. Fetch Latest SOLD Inventory (Latest 10 for the table)
       const { data: soldData } = await supabase
         .from('credentials')
         .select('*')
@@ -67,6 +67,12 @@ export default function AdminDashboard() {
         .limit(10)
 
       setSoldInventory(soldData || [])
+
+      // 1c. NEW FIX: Fetch the TRUE count of Available Inventory for the Stat Card
+      const { count: inventoryCount } = await supabase
+        .from('credentials')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'available')
 
       // 2. Fetch Categories Count
       const { count: catCount } = await supabase
@@ -94,7 +100,6 @@ export default function AdminDashboard() {
       let todayEarning = 0
 
       if (rechargeData) {
-        // Get today's date string in YYYY-MM-DD format
         const todayStr = new Date().toISOString().split('T')[0]
         
         rechargeData.forEach(tx => {
@@ -107,7 +112,7 @@ export default function AdminDashboard() {
       }
 
       setStats({
-        totalInventory: credsData?.length || 0, // Fallback logic (could also run a separate count query for accuracy)
+        totalInventory: inventoryCount || 0, // Now uses the true database count
         categoriesCount: catCount || 0,
         pendingRequests: reqCount || 0,
         totalClients: usersCount || 0,
@@ -120,7 +125,7 @@ export default function AdminDashboard() {
       setLoading(false)
     }
   }
-
+  
   if (!auth) {
     return (
       <div className="gate-wrap">

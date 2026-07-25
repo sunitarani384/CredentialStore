@@ -25,16 +25,35 @@ export default async function handler(req, res) {
     const decoded = jwt.verify(token, JWT_SECRET)
     const userId = decoded.id
 
-    const { itemId, paymentMethod, razorpay_payment_id } = req.body
+    // CHANGED: We now extract the 'itemIds' array
+    const { itemIds, paymentMethod, razorpay_payment_id } = req.body
 
-    const { data: item, error: itemError } = await supabaseAdmin
+    if (!itemIds || !Array.isArray(itemIds) || itemIds.length === 0) {
+      return res.status(400).json({ message: 'No items selected for purchase.' })
+    }
+
+    // Fetch ALL requested items from the DB
+    const { data: items, error: itemError } = await supabaseAdmin
       .from('credentials')
       .select('*')
-      .eq('id', itemId)
-      .single()
+      .in('id', itemIds) // Matches any ID in the array
 
-    if (itemError) return res.status(404).json({ message: `DB Error finding item: ${itemError.message}` })
-    if (item.status !== 'available') return res.status(400).json({ message: 'Item is already sold.' })
+    if (itemError) return res.status(404).json({ message: `DB Error finding items: ${itemError.message}` })
+    
+    if (items.length !== itemIds.length) {
+      return res.status(400).json({ message: 'One or more items could not be found.' })
+    }
+
+    // Ensure NONE of the selected items were sold while the user was at checkout
+    const unavailableItems = items.filter(i => i.status !== 'available')
+    if (unavailableItems.length > 0) {
+      return res.status(400).json({ message: 'One or more selected items have already been sold.' })
+    }
+
+    // Calculate the total price securely on the backend
+    const totalPrice = items.reduce((sum, item) => sum + parseFloat(item.price), 0)
+    const itemTitle = items[0].title // We use the first item's title for the transaction log
+    const qty = items.length
 
     // --- WALLET FLOW ---
     if (paymentMethod === 'wallet') {
@@ -47,31 +66,31 @@ export default async function handler(req, res) {
       if (userError) return res.status(400).json({ message: `DB Error finding user: ${userError.message}` })
       
       const currentBalance = parseFloat(user.wallet_balance) || 0
-      const price = parseFloat(item.price)
 
-      if (currentBalance < price) return res.status(400).json({ message: 'Insufficient wallet balance.' })
+      if (currentBalance < totalPrice) return res.status(400).json({ message: 'Insufficient wallet balance.' })
 
       const { error: updateWalletError } = await supabaseAdmin
         .from('custom_users')
-        .update({ wallet_balance: currentBalance - price })
+        .update({ wallet_balance: currentBalance - totalPrice })
         .eq('id', userId)
 
       if (updateWalletError) return res.status(500).json({ message: `Wallet deduct failed: ${updateWalletError.message}` })
 
+      // UPDATE ALL ITEMS: Mark the entire array of IDs as sold
       const { error: updateItemError } = await supabaseAdmin
         .from('credentials')
         .update({ status: 'sold', buyer_id: userId })
-        .eq('id', itemId)
+        .in('id', itemIds)
 
       if (updateItemError) return res.status(500).json({ message: `Item transfer failed: ${updateItemError.message}` })
 
-      // NEW: Log the wallet purchase
+      // Log the wallet purchase with the quantity
       await supabaseAdmin.from('transactions').insert({
         user_id: userId,
         type: 'purchase',
-        amount: price,
+        amount: totalPrice,
         payment_method: 'wallet',
-        description: `Acquired Asset: ${item.title}`
+        description: `Acquired Asset(s): ${itemTitle} (x${qty})`
       })
 
       return res.status(200).json({ message: 'Purchase successful via Wallet.' })
@@ -82,27 +101,28 @@ export default async function handler(req, res) {
       if (!razorpay_payment_id) return res.status(400).json({ message: 'Payment ID missing from frontend.' })
 
       try {
-        await razorpay.payments.capture(razorpay_payment_id, Math.round(item.price * 100), 'INR')
+        await razorpay.payments.capture(razorpay_payment_id, Math.round(totalPrice * 100), 'INR')
       } catch (captureErr) {
         console.error('Razorpay Capture Error:', captureErr)
         return res.status(400).json({ message: `Capture failed: ${captureErr.error?.description || 'Check API keys'}` })
       }
 
+      // UPDATE ALL ITEMS: Mark the entire array of IDs as sold
       const { error: updateItemError } = await supabaseAdmin
         .from('credentials')
         .update({ status: 'sold', buyer_id: userId })
-        .eq('id', itemId)
+        .in('id', itemIds)
 
       if (updateItemError) return res.status(500).json({ message: `DB Transfer Error: ${updateItemError.message}` })
 
-      // NEW: Log the razorpay purchase
+      // Log the razorpay purchase with the quantity
       await supabaseAdmin.from('transactions').insert({
         user_id: userId,
         type: 'purchase',
-        amount: item.price,
+        amount: totalPrice,
         payment_method: 'razorpay',
         payment_id: razorpay_payment_id,
-        description: `Acquired Asset: ${item.title}`
+        description: `Acquired Asset(s): ${itemTitle} (x${qty})`
       })
 
       return res.status(200).json({ message: 'Purchase successful via Razorpay.' })

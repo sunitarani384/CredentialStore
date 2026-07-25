@@ -16,32 +16,52 @@ export default async function handler(req, res) {
     return res.status(401).json({ message: 'Unauthorized: Invalid Masterkey' })
   }
 
-  const { title, username, password, price, category_id } = req.body
+  const { title, price, category_id, credentials } = req.body
 
-  if (!title || !username || !password || !price || !category_id) {
-    return res.status(400).json({ message: 'All fields, including category, are required' })
+  if (!title || !price || !category_id || !credentials || credentials.length === 0) {
+    return res.status(400).json({ message: 'All fields and at least one credential are required' })
   }
 
   try {
-    const { data, error } = await supabaseAdmin
-      .from('credentials')
-      .insert([
-        { 
-          title, 
-          username, 
-          password, 
-          price: parseFloat(price),
-          category_id,
-          status: 'available'
-        }
-      ])
-      .select()
+    // 1. Filter out completely new items (they don't have an ID yet)
+    const toInsert = credentials
+      .filter(c => !c.id)
+      .map(cred => ({
+        title,
+        username: cred.username,
+        password: cred.password,
+        price: parseFloat(price),
+        category_id,
+        status: 'available'
+      }))
 
-    if (error) throw error
+    // 2. Filter out existing items (they have an ID, we update them)
+    const toUpdate = credentials
+      .filter(c => c.id)
+      .map(cred => ({
+        id: cred.id, // ID is required for updating
+        title,
+        username: cred.username,
+        password: cred.password,
+        price: parseFloat(price),
+        category_id,
+        status: cred.status || 'available'
+      }))
 
-    res.status(200).json({ message: 'Credential published successfully', data })
+    // Execute queries safely avoiding "mixed keys" bulk errors
+    if (toInsert.length > 0) {
+      const { error: insertError } = await supabaseAdmin.from('credentials').insert(toInsert)
+      if (insertError) throw insertError
+    }
+
+    if (toUpdate.length > 0) {
+      const { error: updateError } = await supabaseAdmin.from('credentials').upsert(toUpdate, { onConflict: 'id' })
+      if (updateError) throw updateError
+    }
+
+    res.status(200).json({ message: 'Credentials saved successfully' })
   } catch (error) {
     console.error('Upload error:', error)
-    res.status(500).json({ message: 'Internal Server Error' })
+    res.status(500).json({ message: error.message || 'Internal Server Error' })
   }
 }

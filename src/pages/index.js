@@ -44,7 +44,7 @@ export default function Home() {
         .select('id, title, price, status, created_at, categories(name, slug)')
         .order('status', { ascending: true })
         .order('created_at', { ascending: false })
-        .limit(6) // Show only latest 6 on homepage
+        .limit(100) // Fetch a larger batch so we can group them effectively
 
       if (error) throw error
       setCredentials(data || [])
@@ -87,29 +87,35 @@ export default function Home() {
 
   const displayData = credentials.length > 0 ? credentials : DUMMY_CREDENTIALS;
 
-  // 1. Calculate the total available and sold for each category from the current data
-  const categoryStats = displayData.reduce((acc, item) => {
-    const catSlug = item.categories?.slug || 'uncategorized'
-    
-    if (!acc[catSlug]) {
-      acc[catSlug] = { availableCount: 0, soldCount: 0 }
+  // 1. Group credentials by Title to show 1 Card per Asset Group
+  const groupedData = displayData.reduce((acc, item) => {
+    const key = item.title
+    if (!acc[key]) {
+      acc[key] = { items: [], availableList: [], availableCount: 0, soldCount: 0 }
     }
+    acc[key].items.push(item)
     
-    if (item.status === 'available') acc[catSlug].availableCount += 1
-    if (item.status === 'sold') acc[catSlug].soldCount += 1
+    if (item.status === 'available') {
+      acc[key].availableList.push(item) // <-- Keep track of the specific available items
+      acc[key].availableCount += 1
+    } else {
+      acc[key].soldCount += 1
+    }
     
     return acc
   }, {})
 
-  // 2. Inject these calculated totals back into each item
-  const enrichedData = displayData.map(item => {
-    const catSlug = item.categories?.slug || 'uncategorized'
+  // 2. Format for CredentialCard (binds to the first available internal ID for checkout)
+  const enrichedGroups = Object.values(groupedData).map(group => {
+    const purchasableItem = group.items.find(i => i.status === 'available') || group.items[0]
     return {
-      ...item,
+      ...purchasableItem, 
+      availableList: group.availableList, // <-- CRITICAL FIX: Pass the array to the modal
+      status: group.availableCount > 0 ? 'available' : 'sold',
       categories: {
-        ...item.categories,
-        availableCount: categoryStats[catSlug].availableCount,
-        soldCount: categoryStats[catSlug].soldCount
+        ...purchasableItem.categories,
+        availableCount: group.availableCount,
+        soldCount: group.soldCount
       }
     }
   })
@@ -133,8 +139,8 @@ export default function Home() {
           ) : (
             <>
               <div className="credential-grid">
-                {enrichedData.slice(0, 6).map(item => (
-                  <CredentialCard key={item.id} item={item} onBuy={handleBuy} />
+                {enrichedGroups.slice(0, 6).map(groupItem => (
+                  <CredentialCard key={groupItem.id} item={groupItem} onBuy={handleBuy} />
                 ))}
               </div>
               <div className="view-more-container">
