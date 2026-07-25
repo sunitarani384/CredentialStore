@@ -1,7 +1,7 @@
 // src/pages/admin/index.js
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/router'
-import { KeyRound, ShieldAlert, Package, FolderTree, Ticket, Users, ArrowUpRight, IndianRupee, TrendingUp, CheckCircle2 } from 'lucide-react'
+import { KeyRound, ShieldAlert, Package, FolderTree, Ticket, Users, ArrowUpRight, IndianRupee, TrendingUp, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react'
 import AdminLayout from '../../components/AdminLayout'
 import { supabase } from '../../lib/supabase'
 
@@ -14,6 +14,13 @@ export default function AdminDashboard() {
   // Table Data State
   const [credentials, setCredentials] = useState([])
   const [soldInventory, setSoldInventory] = useState([])
+  
+  // NEW: State for grouping accordion
+  const [expandedGroups, setExpandedGroups] = useState({})
+
+  const toggleGroup = (title) => {
+    setExpandedGroups(prev => ({ ...prev, [title]: !prev[title] }))
+  }
 
   // Stats State
   const [stats, setStats] = useState({
@@ -49,16 +56,14 @@ export default function AdminDashboard() {
   async function fetchData() {
     setLoading(true)
     try {
-      // 1. Fetch Recent Credentials Inventory (Latest 10 for the table)
+      // 1. Fetch Recent Credentials Inventory (Larger batch for grouping)
       const { data: credsData } = await supabase
         .from('credentials')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(10)
+        .limit(100)
 
-      setCredentials(credsData || [])
-
-      // 1b. Fetch Latest SOLD Inventory (Latest 10 for the table)
+      // 1b. Fetch Latest SOLD Inventory (Just grab the exact 10 latest, no grouping needed)
       const { data: soldData } = await supabase
         .from('credentials')
         .select('*')
@@ -66,7 +71,21 @@ export default function AdminDashboard() {
         .order('created_at', { ascending: false })
         .limit(10)
 
-      setSoldInventory(soldData || [])
+      // Grouping helper to merge bulk assets by title and store children
+      const groupData = (data) => {
+        const grouped = data.reduce((acc, curr) => {
+          if (!acc[curr.title]) {
+            acc[curr.title] = { ...curr, count: 0, items: [] }
+          }
+          acc[curr.title].count += 1
+          acc[curr.title].items.push(curr)
+          return acc
+        }, {})
+        return Object.values(grouped).slice(0, 10) // Keep top 10 unique groups
+      }
+
+      setCredentials(groupData(credsData || []))
+      setSoldInventory(soldData || []) // Keep strictly individual records for Sold table
 
       // 1c. NEW FIX: Fetch the TRUE count of Available Inventory for the Stat Card
       const { count: inventoryCount } = await supabase
@@ -90,19 +109,19 @@ export default function AdminDashboard() {
         .from('custom_users')
         .select('id', { count: 'exact', head: true })
 
-      // 5. Fetch & Calculate Actual Earnings (Wallet Recharges Only)
-      const { data: rechargeData } = await supabase
+      // 5. Fetch & Calculate Actual Earnings (All Fiat Inbound)
+      const { data: fiatData } = await supabase
         .from('transactions')
         .select('amount, created_at')
-        .eq('type', 'recharge')
+        .eq('payment_method', 'razorpay')
 
       let totalEarning = 0
       let todayEarning = 0
 
-      if (rechargeData) {
+      if (fiatData) {
         const todayStr = new Date().toISOString().split('T')[0]
         
-        rechargeData.forEach(tx => {
+        fiatData.forEach(tx => {
           const amt = parseFloat(tx.amount) || 0
           totalEarning += amt
           if (tx.created_at.startsWith(todayStr)) {
@@ -112,7 +131,7 @@ export default function AdminDashboard() {
       }
 
       setStats({
-        totalInventory: inventoryCount || 0, // Now uses the true database count
+        totalInventory: inventoryCount || 0,
         categoriesCount: catCount || 0,
         pendingRequests: reqCount || 0,
         totalClients: usersCount || 0,
@@ -250,18 +269,44 @@ export default function AdminDashboard() {
             ) : credentials.length === 0 ? (
               <div className="empty-row">No assets published yet.</div>
             ) : (
-              credentials.map(item => (
-                <div key={item.id} className="table-row">
-                  <div className="td-col td-title">
-                    {item.title}
-                    <span className="td-id">{item.id.split('-')[0].toUpperCase()}</span>
+              credentials.map(group => (
+                <div key={group.title} className="group-wrapper">
+                  {/* PARENT ROW */}
+                  <div className={`table-row group-row ${expandedGroups[group.title] ? 'expanded' : ''}`} onClick={() => toggleGroup(group.title)}>
+                    <div className="td-col td-title group-title">
+                      <div style={{display: 'flex', alignItems: 'center', gap: '6px'}}>
+                        <button className="expand-btn">
+                          {expandedGroups[group.title] ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}
+                        </button>
+                        {group.title}
+                        {group.count > 1 && <span style={{fontSize:'9px', background:'#e0e7ff', color:'#3730a3', padding:'2px 6px', borderRadius:'4px', fontWeight:'800'}}>x{group.count}</span>}
+                      </div>
+                      <span className="td-id" style={{marginLeft: '24px'}}>Base UID: {group.id.split('-')[0].toUpperCase()}</span>
+                    </div>
+                    <div className="td-col font-mono amount-text">₹{group.price}</div>
+                    <div className="td-col">
+                      <span className={`status-badge ${group.status === 'available' ? 'bg-green' : 'bg-red'}`}>
+                        {group.status}
+                      </span>
+                    </div>
                   </div>
-                  <div className="td-col font-mono amount-text">₹{item.price}</div>
-                  <div className="td-col">
-                    <span className={`status-badge ${item.status === 'available' ? 'bg-green' : 'bg-red'}`}>
-                      {item.status}
-                    </span>
-                  </div>
+                  
+                  {/* CHILD ROWS (Accordion) */}
+                  {expandedGroups[group.title] && (
+                    <div className="child-rows-container">
+                      {group.items.map((child, idx) => (
+                        <div key={child.id} className="child-row">
+                          <div className="cr-left">
+                            <span className="item-num">#{idx + 1}</span>
+                            <span className="cr-uid">UID: {child.id.split('-')[0].toUpperCase()}</span>
+                          </div>
+                          <div className="cr-status">
+                             <span className={`status-badge ${child.status === 'available' ? 'bg-green' : 'bg-red'}`}>{child.status}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))
             )}
@@ -288,7 +333,9 @@ export default function AdminDashboard() {
               soldInventory.map(item => (
                 <div key={item.id} className="table-row">
                   <div className="td-col td-title">
-                    {item.title}
+                    <div style={{display: 'flex', alignItems: 'center', gap: '6px'}}>
+                      {item.title}
+                    </div>
                     <span className="td-id">UID: {item.id.split('-')[0].toUpperCase()}</span>
                   </div>
                   <div className="td-col font-mono amount-text">₹{item.price}</div>
@@ -384,6 +431,19 @@ export default function AdminDashboard() {
           .table-header, .table-row { grid-template-columns: 1.5fr 1fr; padding: 12px 16px; }
           .table-header .th-col:nth-child(3), .table-row .td-col:nth-child(3) { display: none; /* Hide status column on ultra small screens */ }
         }
+          /* --- ACCORDION LIST STYLES (TABLE 1) --- */
+        .group-row { cursor: pointer; border-left: 3px solid transparent; }
+        .group-row:hover { border-left-color: #cbd5e1; }
+        .group-row.expanded { border-left-color: #000080; background: #f8fafc; }
+        .expand-btn { background: none; border: none; padding: 0; color: #64748b; display: flex; align-items: center; cursor: pointer; transition: color 0.2s; }
+        .expand-btn:hover { color: #000080; }
+        
+        .child-rows-container { background: #f1f5f9; border-bottom: 1px solid #e2e8f0; padding: 4px 0; }
+        .child-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 8px 44px; border-bottom: 1px dashed #cbd5e1; }
+        .child-row:last-child { border-bottom: none; }
+        .cr-left { display: flex; align-items: center; gap: 8px; font-family: monospace; font-size: 10px; color: #475569; }
+        .item-num { font-weight: 800; color: #94a3b8; background: #e2e8f0; padding: 2px 4px; border-radius: 4px; font-size: 9px; }
+        .cr-uid { font-weight: 700; color: #0f172a; }
       `}</style>
     </AdminLayout>
   )

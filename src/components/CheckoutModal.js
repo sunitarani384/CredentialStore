@@ -8,19 +8,18 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
   const [processing, setProcessing] = useState(false)
   const [error, setError] = useState(null)
   
-  // NEW STATES: For Wallet Confirmation and Success UI
   const [confirmWallet, setConfirmWallet] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
 
-  // Calculate actual amount (handles both single items and bulk selected items)
+  // FIX: Extract all selected IDs safely. If a single item is clicked, fallback to [item.id]
+  const selectedItemIds = item.selectedCredentials?.length > 0 
+    ? item.selectedCredentials.map(c => c.id) 
+    : [item.id]
+
   const amountToPay = Number(item.finalPrice || item.price)
-  // NEW: Extract all selected IDs, fallback to single item.id
-  const selectedItemIds = item.selectedCredentials ? item.selectedCredentials.map(c => c.id) : [item.id]
-  
   const canUseWallet = walletBalance >= amountToPay
   const remainingBalance = walletBalance - amountToPay
 
-  // Ensure Razorpay script is loaded
   useEffect(() => {
     if (!document.getElementById('razorpay-script')) {
       const script = document.createElement('script')
@@ -38,13 +37,12 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
       const res = await fetch('/api/wallet/purchase', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // NEW: Send the array of IDs instead of a single string
-        body: JSON.stringify({ itemIds: selectedItemIds, paymentMethod: 'wallet' })
+        // FIX: Send the array of IDs to the backend
+        body: JSON.stringify({ itemIds: selectedItemIds, paymentMethod: 'wallet' }) 
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.message)
       
-      // Show Premium Success UI instead of immediately closing
       setShowSuccess(true)
     } catch (err) {
       setError(err.message)
@@ -62,18 +60,20 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
       currency: 'INR',
       name: 'Corporate Assets',
       description: item.title,
+      // FIX: Razorpay 'notes' has a 255 character limit. 
+      // Do not put all IDs here. Just pass the count and user ID for reference.
       notes: {
-        credentialIds: selectedItemIds.join(',').substring(0, 255), // Store as comma-separated string
+        purchaseType: 'Bulk Checkout',
+        itemCount: selectedItemIds.length.toString(),
         userId: user.id
       },
-      
       handler: async function (response) {
         try {
           const res = await fetch('/api/wallet/purchase', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-              itemIds: selectedItemIds, // NEW: Send the array of IDs here too
+              itemIds: selectedItemIds, // FIX: Send array of IDs here too
               paymentMethod: 'razorpay',
               razorpay_payment_id: response.razorpay_payment_id
             })
@@ -81,7 +81,6 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
           const data = await res.json()
           if (!res.ok) throw new Error(data.message)
           
-          // Show Premium Success UI instead of immediately closing
           setShowSuccess(true)
         } catch (err) {
           setError(err.message)
@@ -108,7 +107,6 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
     <div className="modal-overlay">
       <div className="modal-content">
         
-        {/* Only show header if NOT in success state */}
         {!showSuccess && (
           <div className="modal-header">
             <div className="mh-title"><ShieldCheck size={16} /> Secure Checkout</div>
@@ -120,7 +118,6 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
           {error && <div className="error-banner"><AlertCircle size={14}/> {error}</div>}
 
           {showSuccess ? (
-            /* --- SUCCESS UI --- */
             <div className="success-view">
               <div className="success-icon-wrap">
                 <div className="pulse-ring"></div>
@@ -140,7 +137,6 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
             </div>
 
           ) : confirmWallet ? (
-            /* --- WALLET CONFIRMATION UI --- */
             <div className="confirm-view">
               <div className="os-label" style={{ textAlign: 'center', marginBottom: '16px' }}>Wallet Confirmation</div>
               
@@ -184,14 +180,13 @@ export default function CheckoutModal({ item, user, walletBalance, onClose, onSu
             </div>
 
           ) : (
-            /* --- DEFAULT CHECKOUT UI --- */
             <>
               <div className="order-summary">
                 <div className="os-label">Order Summary</div>
                 <h3 className="os-title">{item.title}</h3>
                 <div className="os-price">₹{amountToPay.toLocaleString('en-IN')}</div>
-                {item.selectedQuantity > 1 && (
-                  <div className="os-qty-badge">{item.selectedQuantity} Items Selected</div>
+                {selectedItemIds.length > 1 && (
+                  <div className="os-qty-badge">{selectedItemIds.length} Items Selected</div>
                 )}
               </div>
 

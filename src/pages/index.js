@@ -110,12 +110,12 @@ export default function Home() {
     const purchasableItem = group.items.find(i => i.status === 'available') || group.items[0]
     return {
       ...purchasableItem, 
-      availableList: group.availableList, // <-- CRITICAL FIX: Pass the array to the modal
+      availableList: group.availableList, 
+      availableCount: group.availableCount, // <-- FIX: Placed at the root level
+      soldCount: group.soldCount,           // <-- FIX: Placed at the root level
       status: group.availableCount > 0 ? 'available' : 'sold',
       categories: {
-        ...purchasableItem.categories,
-        availableCount: group.availableCount,
-        soldCount: group.soldCount
+        ...purchasableItem.categories
       }
     }
   })

@@ -22,14 +22,14 @@ export default function AdminEarnings() {
   const fetchEarnings = async () => {
     setLoading(true)
     try {
-      // Fetch only 'recharge' transactions (actual money in)
+      // Fetch ALL inbound fiat (Recharges + Direct Razorpay Purchases)
       const { data, error } = await supabase
         .from('transactions')
         .select(`
           *,
           custom_users ( email )
         `)
-        .eq('type', 'recharge')
+        .eq('payment_method', 'razorpay')
         .order('created_at', { ascending: false })
 
       if (error) throw error
@@ -115,7 +115,7 @@ export default function AdminEarnings() {
 
       {/* TRANSACTIONS TABLE */}
       <div className="table-section-title">
-        <h3><ArrowDownLeft size={16} /> Inbound Fiat Ledger (Recharges)</h3>
+        <h3><ArrowDownLeft size={16} /> Inbound Fiat Ledger (Recharges & Direct)</h3>
       </div>
 
       <div className="admin-table-container">
@@ -142,9 +142,9 @@ export default function AdminEarnings() {
               </div>
               <div className="td-col fw-bold">{tx.custom_users?.email || 'Unknown User'}</div>
               <div className="td-col">
-                <span className="status-badge bg-blue">
+                <span className={`status-badge ${tx.type === 'recharge' ? 'bg-blue' : 'bg-green'}`}>
                   <CreditCard size={10} style={{ display: 'inline', marginRight: '4px' }}/>
-                  {tx.payment_method || 'Razorpay'}
+                  {tx.type === 'recharge' ? 'Recharge' : 'Direct Checkout'}
                 </span>
               </div>
               <div className="td-col amount-text">₹{parseFloat(tx.amount).toLocaleString('en-IN')}</div>

@@ -84,14 +84,15 @@ export default async function handler(req, res) {
 
       if (updateItemError) return res.status(500).json({ message: `Item transfer failed: ${updateItemError.message}` })
 
-      // Log the wallet purchase with the quantity
-      await supabaseAdmin.from('transactions').insert({
+      // Log distinct wallet transactions for each purchased credential
+      const transactionLogs = itemIds.map(id => ({
         user_id: userId,
         type: 'purchase',
-        amount: totalPrice,
+        amount: items[0].price, 
         payment_method: 'wallet',
-        description: `Acquired Asset(s): ${itemTitle} (x${qty})`
-      })
+        description: `Acquired Asset: ${itemTitle} (UID: ${id.split('-')[0].toUpperCase()})`
+      }))
+      await supabaseAdmin.from('transactions').insert(transactionLogs)
 
       return res.status(200).json({ message: 'Purchase successful via Wallet.' })
     }
@@ -115,15 +116,16 @@ export default async function handler(req, res) {
 
       if (updateItemError) return res.status(500).json({ message: `DB Transfer Error: ${updateItemError.message}` })
 
-      // Log the razorpay purchase with the quantity
-      await supabaseAdmin.from('transactions').insert({
+      // Log distinct razorpay transactions for each purchased credential
+      const transactionLogs = itemIds.map(id => ({
         user_id: userId,
         type: 'purchase',
-        amount: totalPrice,
+        amount: items[0].price, 
         payment_method: 'razorpay',
         payment_id: razorpay_payment_id,
-        description: `Acquired Asset(s): ${itemTitle} (x${qty})`
-      })
+        description: `Acquired Asset: ${itemTitle} (UID: ${id.split('-')[0].toUpperCase()})`
+      }))
+      await supabaseAdmin.from('transactions').insert(transactionLogs)
 
       return res.status(200).json({ message: 'Purchase successful via Razorpay.' })
     }
