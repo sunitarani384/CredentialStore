@@ -104,11 +104,11 @@ export default function Navbar() {
 
         <div className="overlay-content">
           <div className="overlay-links">
-            <Link href="/storefront" className="overlay-link">Creditionals</Link>
+            <Link href="/storefront" className="overlay-link">Stock & Buy</Link>
             
             {session ? (
               <>
-                <Link href="/dashboard" className="overlay-link">Dashboard & Code History</Link>
+                <Link href="/dashboard" className="overlay-link">Account & Buy History</Link>
                 <button 
                   onClick={handleLogout} 
                   className="overlay-link text-left"
@@ -117,7 +117,7 @@ export default function Navbar() {
                 </button>
               </>
             ) : (
-              <Link href="/login" className="overlay-link">Client Authentication</Link>
+              <Link href="/login" className="overlay-link">Login</Link>
             )}
           </div>
 
