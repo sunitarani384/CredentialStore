@@ -11,11 +11,17 @@ export default function AdminDashboard() {
   const [key, setKey] = useState('')
   const [loading, setLoading] = useState(true)
   
+  // --- AUTH FLOW STATES (Moved to top level to fix React Hooks error) ---
+  const [authMode, setAuthMode] = useState('login') // 'login', 'forgot', 'reset'
+  const [otp, setOtp] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [msg, setMsg] = useState(null)
+  
   // Table Data State
   const [credentials, setCredentials] = useState([])
   const [soldInventory, setSoldInventory] = useState([])
   
-  // NEW: State for grouping accordion
+  // State for grouping accordion
   const [expandedGroups, setExpandedGroups] = useState({})
 
   const toggleGroup = (title) => {
@@ -42,14 +48,84 @@ export default function AdminDashboard() {
     }
   }, [])
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault()
-    if (key === process.env.NEXT_PUBLIC_ADMIN_MASTERKEY) {
-      sessionStorage.setItem('admin_authenticated', 'true')
-      setAuth(true)
-      fetchData()
-    } else {
-      alert('Invalid Master Key')
+    setLoading(true)
+    setMsg(null)
+    
+    try {
+      // 1. Check Primary Environment Password
+      if (key === process.env.NEXT_PUBLIC_ADMIN_MASTERKEY) {
+        sessionStorage.setItem('admin_authenticated', 'true')
+        setAuth(true)
+        fetchData()
+        return
+      }
+
+      // 2. Check Secondary Database Password
+      const { data, error } = await supabase
+        .from('admin_settings')
+        .select('setting_value')
+        .eq('setting_key', 'admin_password')
+        .single()
+
+      if (!error && data && key === data.setting_value) {
+        sessionStorage.setItem('admin_authenticated', 'true')
+        setAuth(true)
+        fetchData()
+        return
+      }
+
+      // If both checks fail
+      setMsg({ type: 'error', text: 'Invalid Master Key' })
+      
+    } catch (err) {
+      console.error('Login validation error:', err)
+      setMsg({ type: 'error', text: 'Authentication error. Please try again.' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSendOtp = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+    setMsg(null)
+    try {
+      const res = await fetch('/api/admin/send-otp', { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message)
+      setMsg({ type: 'success', text: data.message })
+      setAuthMode('reset')
+    } catch (err) {
+      setMsg({ type: 'error', text: err.message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault()
+    setLoading(true)
+    setMsg(null)
+    try {
+      const res = await fetch('/api/admin/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ otp, newPassword })
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message)
+      alert('Password updated successfully! Please log in with your new credentials.')
+      setAuthMode('login')
+      setKey('')
+      setOtp('')
+      setNewPassword('')
+      setMsg(null)
+    } catch (err) {
+      setMsg({ type: 'error', text: err.message })
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -148,29 +224,107 @@ export default function AdminDashboard() {
   if (!auth) {
     return (
       <div className="gate-wrap">
-        <form onSubmit={handleLogin} className="gate-form">
+        <div className="gate-form">
           <ShieldAlert size={32} color="#000080" className="gate-icon" />
           <h3>System Administrator</h3>
-          <div className="gate-input-row">
-            <KeyRound size={16} />
-            <input 
-              type="password" 
-              placeholder="Enter Master Key" 
-              value={key} 
-              onChange={(e) => setKey(e.target.value)} 
-            />
-          </div>
-          <button type="submit">Unlock System</button>
-        </form>
+          
+          {msg && (
+            <div className={`gate-msg ${msg.type}`}>
+              {msg.text}
+            </div>
+          )}
+
+          {authMode === 'login' && (
+            <form onSubmit={handleLogin}>
+              <div className="gate-input-row">
+                <KeyRound size={16} />
+                <input 
+                  type="password" 
+                  placeholder="Enter Master Key" 
+                  value={key} 
+                  onChange={(e) => setKey(e.target.value)} 
+                  disabled={loading}
+                  required
+                />
+              </div>
+              <button type="submit" disabled={loading}>
+                {loading ? 'Verifying...' : 'Unlock System'}
+              </button>
+              <div className="gate-links">
+                <button type="button" className="text-btn" onClick={() => { setAuthMode('forgot'); setMsg(null); }}>
+                  Forgot Database Password?
+                </button>
+              </div>
+            </form>
+          )}
+
+          {authMode === 'forgot' && (
+            <form onSubmit={handleSendOtp}>
+              <p className="gate-desc">Enter to receive a 6-digit verification code via email to reset your database password.</p>
+              <button type="submit" disabled={loading} style={{ marginBottom: '16px' }}>
+                {loading ? 'Sending OTP...' : 'Send Verification Code'}
+              </button>
+              <div className="gate-links">
+                <button type="button" className="text-btn" onClick={() => { setAuthMode('login'); setMsg(null); }}>
+                  Back to Login
+                </button>
+              </div>
+            </form>
+          )}
+
+          {authMode === 'reset' && (
+            <form onSubmit={handleResetPassword}>
+              <div className="gate-input-row" style={{ marginBottom: '12px' }}>
+                <input 
+                  type="text" 
+                  placeholder="Enter 6-Digit OTP" 
+                  value={otp} 
+                  onChange={(e) => setOtp(e.target.value)} 
+                  disabled={loading}
+                  maxLength={6}
+                  style={{ width: '100%', textAlign: 'center', letterSpacing: '2px', fontWeight: 'bold' }}
+                  required
+                />
+              </div>
+              <div className="gate-input-row" style={{ marginBottom: '16px' }}>
+                <input 
+                  type="password" 
+                  placeholder="Enter New Password" 
+                  value={newPassword} 
+                  onChange={(e) => setNewPassword(e.target.value)} 
+                  disabled={loading}
+                  required
+                />
+              </div>
+              <button type="submit" disabled={loading} style={{ marginBottom: '16px' }}>
+                {loading ? 'Updating...' : 'Confirm New Password'}
+              </button>
+              <div className="gate-links">
+                <button type="button" className="text-btn" onClick={() => { setAuthMode('login'); setMsg(null); }}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+        </div>
         <style jsx>{`
           .gate-wrap { height:100vh; display:flex; align-items:center; justify-content:center; background:#0f172a; }
-          .gate-form { background:#fff; padding:32px; border-radius:8px; width:100%; max-width:340px; text-align:center; }
+          .gate-form { background:#fff; padding:32px; border-radius:8px; width:100%; max-width:360px; text-align:center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
           .gate-icon { margin-bottom:16px; }
-          h3 { margin:0 0 24px; font-size:16px; text-transform:uppercase; letter-spacing:0.05em; color:#0f172a; }
+          h3 { margin:0 0 20px; font-size:16px; text-transform:uppercase; letter-spacing:0.05em; color:#0f172a; }
+          .gate-desc { font-size: 12px; color: #64748b; line-height: 1.5; margin-bottom: 20px; text-align: left; }
+          .gate-msg { font-size: 11px; font-weight: 700; padding: 10px; border-radius: 4px; margin-bottom: 16px; text-align: left; }
+          .gate-msg.success { background: #dcfce7; color: #059669; }
+          .gate-msg.error { background: #fee2e2; color: #dc2626; }
           .gate-input-row { display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; padding:10px 14px; border-radius:4px; margin-bottom:20px; color:#64748b; }
           .gate-input-row input { flex:1; border:none; background:transparent; outline:none; font-size:14px; font-family:monospace; }
-          button { width:100%; background:#000080; color:#fff; border:none; padding:12px; font-weight:700; border-radius:4px; cursor:pointer; }
-          button:hover { background:#36baad; }
+          button[type="submit"] { width:100%; background:#000080; color:#fff; border:none; padding:12px; font-weight:700; border-radius:4px; cursor:pointer; text-transform: uppercase; font-size: 12px; letter-spacing: 0.05em; transition: background 0.2s; }
+          button[type="submit"]:hover:not(:disabled) { background:#36baad; }
+          button[type="submit"]:disabled { opacity: 0.7; cursor: not-allowed; }
+          .gate-links { margin-top: 12px; }
+          .text-btn { background: none; border: none; color: #000080; font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; text-decoration: underline; }
+          .text-btn:hover { color: #36baad; }
         `}</style>
       </div>
     )

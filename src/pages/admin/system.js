@@ -3,18 +3,70 @@ import { useState, useEffect } from 'react'
 import Head from 'next/head'
 import AdminLayout from '../../components/AdminLayout'
 import { supabase } from '../../lib/supabase'
-import { Activity, Zap, Server, Clock, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Activity, Zap, Server, Clock, CheckCircle2, AlertCircle, ShieldAlert, KeyRound } from 'lucide-react'
 
 export default function AdminSystemMonitor() {
+  // --- AUTHENTICATION STATE ---
+  const [auth, setAuth] = useState(false)
+  const [key, setKey] = useState('')
+  const [authLoading, setAuthLoading] = useState(false)
+
+  // --- MONITOR STATE ---
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [pinging, setPingping] = useState(false)
   const [lastPing, setLastPing] = useState(null)
 
+  // --- 1. CHECK SESSION ON MOUNT ---
   useEffect(() => {
-    fetchLogs()
+    if (sessionStorage.getItem('admin_authenticated') === 'true') {
+      setAuth(true)
+      fetchLogs()
+    } else {
+      setLoading(false)
+    }
   }, [])
 
+  // --- 2. DUAL-PASSWORD LOGIN HANDLER ---
+  const handleLogin = async (e) => {
+    e.preventDefault()
+    setAuthLoading(true)
+    
+    try {
+      // Check Primary Environment Password
+      if (key === process.env.NEXT_PUBLIC_ADMIN_MASTERKEY) {
+        sessionStorage.setItem('admin_authenticated', 'true')
+        setAuth(true)
+        fetchLogs()
+        return
+      }
+
+      // Check Secondary Database Password
+      const { data, error } = await supabase
+        .from('admin_settings')
+        .select('setting_value')
+        .eq('setting_key', 'admin_password')
+        .single()
+
+      if (!error && data && key === data.setting_value) {
+        sessionStorage.setItem('admin_authenticated', 'true')
+        setAuth(true)
+        fetchLogs()
+        return
+      }
+
+      // If both checks fail
+      alert('Invalid Master Key')
+      
+    } catch (err) {
+      console.error('Login validation error:', err)
+      alert('Authentication error. Please try again.')
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  // --- 3. MONITOR LOGIC ---
   const fetchLogs = async () => {
     setLoading(true)
     try {
@@ -52,15 +104,51 @@ export default function AdminSystemMonitor() {
     }
   }
 
-  // Calculate time since last ping
   const getStatusColor = () => {
     if (!lastPing) return 'bg-red'
     const hoursSince = (new Date() - new Date(lastPing)) / (1000 * 60 * 60)
-    if (hoursSince < 24) return 'bg-green' // Healthy (pinged within 24 hours)
-    if (hoursSince < 48) return 'bg-yellow' // Warning
-    return 'bg-red' // Critical (Cron might be failing)
+    if (hoursSince < 24) return 'bg-green' 
+    if (hoursSince < 48) return 'bg-yellow' 
+    return 'bg-red' 
   }
 
+  // --- LOGIN GATE UI ---
+  if (!auth) {
+    return (
+      <div className="gate-wrap">
+        <form onSubmit={handleLogin} className="gate-form">
+          <ShieldAlert size={32} color="#000080" className="gate-icon" />
+          <h3>System Administrator</h3>
+          <div className="gate-input-row">
+            <KeyRound size={16} />
+            <input 
+              type="password" 
+              placeholder="Enter Master Key" 
+              value={key} 
+              onChange={(e) => setKey(e.target.value)} 
+              disabled={authLoading}
+            />
+          </div>
+          <button type="submit" disabled={authLoading}>
+            {authLoading ? 'Verifying...' : 'Unlock System'}
+          </button>
+        </form>
+        <style jsx>{`
+          .gate-wrap { height:100vh; display:flex; align-items:center; justify-content:center; background:#0f172a; }
+          .gate-form { background:#fff; padding:32px; border-radius:8px; width:100%; max-width:340px; text-align:center; }
+          .gate-icon { margin-bottom:16px; }
+          h3 { margin:0 0 24px; font-size:16px; text-transform:uppercase; letter-spacing:0.05em; color:#0f172a; }
+          .gate-input-row { display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; padding:10px 14px; border-radius:4px; margin-bottom:20px; color:#64748b; }
+          .gate-input-row input { flex:1; border:none; background:transparent; outline:none; font-size:14px; font-family:monospace; }
+          button { width:100%; background:#000080; color:#fff; border:none; padding:12px; font-weight:700; border-radius:4px; cursor:pointer; }
+          button:hover:not(:disabled) { background:#36baad; }
+          button:disabled { opacity: 0.7; cursor: not-allowed; }
+        `}</style>
+      </div>
+    )
+  }
+
+  // --- MAIN ADMIN UI ---
   return (
     <AdminLayout title="System Monitor">
       <Head>
