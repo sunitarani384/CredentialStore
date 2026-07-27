@@ -61,7 +61,7 @@ export default function Navbar() {
         <div className="nav-container">
           <Link href="/" className="brand-logo">
             <span className="brand-dot"></span>
-            CredentialStore
+            LeosNow
           </Link>
 
           {/* Navigation Actions */}
@@ -95,7 +95,7 @@ export default function Navbar() {
         <div className="overlay-header">
           <Link href="/" className="brand-logo overlay-logo">
             <span className="brand-dot"></span>
-            CredentialStore
+            LeosNow
           </Link>
           <button className="close-btn" onClick={() => setIsOpen(false)}>
             <X size={28} />
@@ -104,11 +104,11 @@ export default function Navbar() {
 
         <div className="overlay-content">
           <div className="overlay-links">
-            <Link href="/storefront" className="overlay-link">Stock & Buy</Link>
+            <Link href="/storefront" className="overlay-link">Stock</Link>
             
             {session ? (
               <>
-                <Link href="/dashboard" className="overlay-link">Account & Buy History</Link>
+                <Link href="/dashboard" className="overlay-link">Account</Link>
                 <button 
                   onClick={handleLogout} 
                   className="overlay-link text-left"

@@ -12,7 +12,7 @@ export default function Footer() {
         <div className="footer-brand-col">
           <Link href="/" className="footer-logo">
             <span className="brand-dot"></span>
-            CredentialStore
+            LeosNow
           </Link>
           <p className="footer-desc">
             The marketplace for verified, single-issue digital credentials and service accounts. Built for precision and security.
@@ -40,7 +40,7 @@ export default function Footer() {
         <div className="footer-contact-col">
           <h4 className="footer-heading">Support</h4>
           <p className="contact-text">Dedicated client support is available 24/7 for account-related inquiries.</p>
-          <a href="mailto:support@credentialstore.com" className="contact-btn">
+          <a href="mailto:leosnowawscode@leosnow.shop" className="contact-btn">
             <Mail size={14} /> Contact Desk
           </a>
         </div>
@@ -48,7 +48,7 @@ export default function Footer() {
 
       <div className="footer-bottom">
         <div className="fb-content">
-          <p>&copy; {currentYear} CredentialStore. All rights reserved.</p>
+          <p>&copy; 2019, LeosNow. All rights reserved.</p>
           <p className="sys-status">
             <span className="status-dot"></span> System Operational
           </p>

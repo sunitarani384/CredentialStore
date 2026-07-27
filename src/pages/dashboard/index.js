@@ -88,7 +88,7 @@ export default function Dashboard() {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_mock_key', 
         amount: amount * 100, // Amount in paise
         currency: 'INR',
-        name: 'CredentialStore',
+        name: 'LeosNow',
         description: 'Wallet Recharge',
         handler: async function (response) {
           try {
@@ -178,7 +178,7 @@ export default function Dashboard() {
   return (
     <Layout title="Client Workspace">
       <Head>
-        <title>Workspace | CredentialStore</title>
+        <title>Workspace | LeosNow</title>
       </Head>
 
       <div className="dashboard-wrapper">

@@ -8,7 +8,7 @@ export default function Navigation({ user }) {
       <div className="nav-left">
         <Link href="/" className="brand-logo">
           <span className="brand-dot"></span>
-          CredentialStore
+          LeosNow
         </Link>
       </div>
       

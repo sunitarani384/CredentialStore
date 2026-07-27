@@ -3,8 +3,8 @@ import { LayoutDashboard, UserCircle, ReceiptText, Key } from 'lucide-react'
 export default function DashboardSidebar({ activeTab, setActiveTab }) {
   // Inside your component:
   const tabs = [
-    { id: 'overview', label: 'Workspace Overview', icon: <LayoutDashboard size={16} /> },
-    { id: 'credentials', label: 'Asset Vault & Support', icon: <Key size={16} /> },
+    { id: 'overview', label: 'Wallet', icon: <LayoutDashboard size={16} /> },
+    { id: 'credentials', label: 'Buy History', icon: <Key size={16} /> },
     { id: 'transactions', label: 'Transaction Record', icon: <ReceiptText size={16} /> },
     { id: 'profile', label: 'Security & Profile', icon: <UserCircle size={16} /> },
   ]

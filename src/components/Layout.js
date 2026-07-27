@@ -7,7 +7,7 @@ export default function Layout({ children, title = 'Digital Credentials' }) {
   return (
     <div className="layout-root">
       <Head>
-        <title>{title} | CredentialStore</title>
+        <title>{title} | LeosNow</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
 

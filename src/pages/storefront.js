@@ -328,7 +328,7 @@ export default function Storefront() {
       )}
 
       <style jsx>{`
-        .storefront-header { margin-bottom:32px; border-bottom:2px solid #0f172a; padding-bottom:16px; }
+        .storefront-header { margin-bottom:32px; border-bottom:2px solid #0f172a; padding-bottom:16px; padding-top:16px;}
         .page-title { margin:0 0 8px; font-size:24px; font-weight:900; color:#0f172a; letter-spacing:-0.02em; text-transform:uppercase; }
         .page-desc { margin:0; font-size:14px; color:#64748b; font-weight:500; }
 
