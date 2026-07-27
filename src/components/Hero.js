@@ -35,31 +35,16 @@ export default function Hero() {
           </div>
         </div>
 
-        {/* Right column — visual mockup */}
+        {/* Right column — visual image */}
         <div className="hero-visual">
           <div className="glow-orb orb-1" />
           <div className="glow-orb orb-2" />
 
-          <div className="mock-card mock-card-back" />
-          <div className="mock-card mock-card-front">
-            <div className="mock-row">
-              <span className="mock-chip">AVAILABLE</span>
-              <span className="mock-price">₹499</span>
-            </div>
-            <div className="mock-title-line" />
-            <div className="mock-sub-line" />
-            <div className="mock-divider" />
-            <div className="mock-meta">
-              <div className="mock-meta-item">
-                <span className="mock-meta-label">Type</span>
-                <span className="mock-meta-value">Premium Assets</span>
-              </div>
-              <div className="mock-meta-item">
-                <span className="mock-meta-label">Status</span>
-                <span className="mock-meta-value ok">Verified</span>
-              </div>
-            </div>
-            <div className="mock-btn">Buy Now</div>
+          <div className="hero-image-wrapper">
+            <img 
+              src="/hero.jpeg" 
+              alt="Store Preview" 
+            />
           </div>
         </div>
       </div>
@@ -128,7 +113,8 @@ export default function Hero() {
           font-weight: 500;
         }
 
-        .hero-cta { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 24px; }
+        .hero-cta { display: flex; gap: 14px; flex-wrap: wrap; }
+        
         .btn-primary {
           background: #36baad;
           color: #06201d;
@@ -161,15 +147,16 @@ export default function Hero() {
           font-size: 12px;
           font-weight: 600;
           color: #94a3b8;
+          padding-top: 32px; /* Desktop Top Padding */
         }
 
         /* ---------- Right column — visual ---------- */
         .hero-visual {
           position: relative;
-          height: 380px;
           display: flex;
           align-items: center;
           justify-content: center;
+          width: 100%;
         }
 
         .glow-orb {
@@ -181,57 +168,23 @@ export default function Hero() {
         .orb-1 { width: 220px; height: 220px; background: #36baad; top: 10%; left: 5%; }
         .orb-2 { width: 180px; height: 180px; background: #0f172a; bottom: 5%; right: 10%; }
 
-        .mock-card {
-          position: absolute;
-          width: 300px;
-          border-radius: 16px;
-        }
-        .mock-card-back {
-          height: 320px;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.1);
-          transform: rotate(8deg) translateY(10px);
-        }
-        .mock-card-front {
-          background: rgba(15,23,42,0.6);
+        .hero-image-wrapper {
+          position: relative;
+          z-index: 2;
+          background: rgba(15, 23, 42, 0.4);
           backdrop-filter: blur(10px);
-          border: 1px solid rgba(255,255,255,0.12);
-          box-shadow: 0 20px 50px rgba(0,0,0,0.4);
-          padding: 24px;
-          transform: rotate(-4deg);
-          transition: transform 0.3s ease;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          padding: 12px;
+          border-radius: 12px;
+          width: 100%;
         }
-        .hero-visual:hover .mock-card-front { transform: rotate(0deg) translateY(-6px); }
 
-        .mock-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .mock-chip {
-          font-size: 10px; font-weight: 800;
-          color: #7ee8de;
-          background: rgba(54,186,173,0.15);
-          padding: 4px 10px;
-          border-radius: 999px;
-          letter-spacing: 0.04em;
-        }
-        .mock-price { font-size: 18px; font-weight: 900; color: #fff; }
-
-        .mock-title-line { width: 80%; height: 12px; border-radius: 4px; background: rgba(255,255,255,0.25); margin-bottom: 10px; }
-        .mock-sub-line { width: 55%; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); margin-bottom: 20px; }
-        .mock-divider { height: 1px; background: rgba(255,255,255,0.1); margin-bottom: 16px; }
-
-        .mock-meta { display: flex; justify-content: space-between; margin-bottom: 24px; }
-        .mock-meta-item { display: flex; flex-direction: column; gap: 4px; }
-        .mock-meta-label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
-        .mock-meta-value { font-size: 12px; font-weight: 700; color: #e2e8f0; }
-        .mock-meta-value.ok { color: #36baad; }
-
-        .mock-btn {
-          background: #36baad;
-          color: #06201d;
-          text-align: center;
-          font-size: 13px;
-          font-weight: 800;
-          padding: 10px;
-          border-radius: 8px;
+        .hero-image-wrapper img {
+          width: 100%;
+          height: auto;
+          display: block;
+          border-radius: 6px;
+          object-fit: cover;
         }
 
         @keyframes pulse { 0% { opacity:1; } 50% { opacity:0.4; } 100% { opacity:1; } }
@@ -241,13 +194,13 @@ export default function Hero() {
           .hero-grid { grid-template-columns: 1fr; text-align: center; gap: 40px; }
           .hero-content { max-width: 100%; margin: 0 auto; }
           .hero-badge, .hero-cta, .hero-points { justify-content: center; }
-          .hero-visual { height: 300px; }
+          .hero-points { padding-top: 24px; } /* Tablet Top Padding */
         }
         @media (max-width: 480px) {
           .hero-section { padding: 48px 20px; }
           .hero-title { font-size: 32px; }
           .hero-subtitle { font-size: 14px; }
-          .mock-card { width: 240px; }
+          .hero-points { padding-top: 16px; } /* Mobile Top Padding */
         }
       `}</style>
     </section>

@@ -95,8 +95,9 @@ export default function AdminUpload() {
     setStatus({ type: '', msg: '' })
 
     try {
-      const validCredentials = credArray.filter(c => c.username && c.password)
-      if (validCredentials.length === 0) throw new Error("Please add at least one complete credential.")
+      // Allow if EITHER username OR password is provided
+      const validCredentials = credArray.filter(c => c.username || c.password)
+      if (validCredentials.length === 0) throw new Error("Please add at least one credential (username or password).")
 
       const payload = {
         title: formData.title,
@@ -222,11 +223,11 @@ export default function AdminUpload() {
                     <div className="grid-2">
                       <div className="input-row">
                         <label>Username / Email</label>
-                        <input type="text" value={cred.username} onChange={(e) => handleCredChange(index, 'username', e.target.value)} required className="mono-input" />
+                        <input type="text" value={cred.username} onChange={(e) => handleCredChange(index, 'username', e.target.value)} className="mono-input" />
                       </div>
                       <div className="input-row">
                         <label>Password</label>
-                        <input type="text" value={cred.password} onChange={(e) => handleCredChange(index, 'password', e.target.value)} required className="mono-input" />
+                        <input type="text" value={cred.password} onChange={(e) => handleCredChange(index, 'password', e.target.value)} className="mono-input" />
                       </div>
                     </div>
                     {credArray.length > 1 && (
