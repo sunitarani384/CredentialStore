@@ -37,7 +37,7 @@ export default async function handler(req, res) {
 
       // 4. Send Email
       await resend.emails.send({
-        from: 'Auth <noreply@onenightfight.in>',
+        from: 'Auth <noreply@leosnow.shop>',
         to: email,
         subject: 'Verify your account',
         html: `<p>Your verification code is: <strong>${newOtp}</strong></p>`
@@ -84,7 +84,7 @@ export default async function handler(req, res) {
       await supabase.from('custom_users').update({ otp: newOtp, otp_expires_at }).eq('email', email)
 
       await resend.emails.send({
-        from: 'Auth <noreply@onenightfight.in>',
+        from: 'Auth <noreply@leosnow.shop>',
         to: email,
         subject: 'Password Reset',
         html: `<p>Your reset code is: <strong>${newOtp}</strong></p>`

@@ -32,7 +32,7 @@ export default async function handler(req, res) {
 
     // Send email via Resend
     const { error: emailError } = await resend.emails.send({
-      from: 'Admin Portal <noreply@onenightfight.in>',
+      from: 'Admin Portal <noreply@leosnow.shop>',
       to: [process.env.ADMIN_EMAIL],
       subject: 'Security Verification Code',
       html: `
