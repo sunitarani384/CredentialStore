@@ -258,7 +258,7 @@ export default function Dashboard() {
                         <h3>No active assets found</h3>
                         <p>Your inventory is currently empty. Visit the storefront to acquire credentials.</p>
                         <button onClick={() => router.push('/storefront')} className="goto-store-btn">
-                          Browse Directory <ArrowRight size={14} />
+                          Buy Now <ArrowRight size={14} />
                         </button>
                       </div>
                     ) : (
