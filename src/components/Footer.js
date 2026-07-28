@@ -51,9 +51,9 @@ export default function Footer() {
 
           <div className="footer-links-col">
             <h4 className="footer-heading">Legal</h4>
-            <Link href="#">Terms of Service</Link>
-            <Link href="#">Privacy Policy</Link>
-            <Link href="#">Refund Policy</Link>
+            <Link href="/terms">Terms of Service</Link>
+            <Link href="/privacy">Privacy Policy</Link>
+            <Link href="/refund">Refund Policy</Link>
           </div>
         </div>
         {/* -------------------------------- */}

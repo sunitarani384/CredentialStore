@@ -7,25 +7,25 @@ import CheckoutModal from '../components/CheckoutModal'
 import { supabase } from '../lib/supabase'
 
 const DUMMY_CREDENTIALS = [
-  { id: 'dummy-1234-abcd', title: 'Premium Design Assets Account', price: 499, status: 'available', categories: { name: 'Design Assets', slug: 'design-assets' } },
-  { id: 'dummy-5678-efgh', title: 'SEO Tools Suite - Pro', price: 1499, status: 'available', categories: { name: 'Software Licenses', slug: 'software-licenses' } },
-  { id: 'dummy-9012-ijkl', title: 'Cloud Storage 1TB', price: 999, status: 'sold', categories: { name: 'Premium Accounts', slug: 'premium-accounts' } }
+  { id: 'dummy-1234-abcd', title: 'NVMe VPS - 4 Core / 8GB RAM', price: 499, status: 'available', categories: { name: 'Cloud VPS', slug: 'cloud-vps' } },
+  { id: 'dummy-5678-efgh', title: 'Dedicated Node - 8 Core / 32GB RAM', price: 1499, status: 'available', categories: { name: 'Dedicated Servers', slug: 'dedicated-servers' } },
+  { id: 'dummy-9012-ijkl', title: 'Object Storage 1TB', price: 999, status: 'sold', categories: { name: 'Storage Solutions', slug: 'storage-solutions' } }
 ];
 
 const FEATURES = [
-  { tag: 'Best Value', title: 'Affordable Pricing', desc: 'Verified premium accounts at prices up to 40% lower than resellers — no quality cut.' },
-  { tag: 'Verified', title: 'Manually Checked', desc: 'Every credential is tested and verified before listing so you buy with confidence.' },
-  { tag: 'Protected', title: 'Secure Delivery', desc: 'Encrypted handoff and instant access after payment confirmation.' },
-  { tag: 'Instant', title: 'Fast Activation', desc: 'Get your credentials delivered to your account within minutes of purchase.' },
-  { tag: 'Managed', title: 'Human Support', desc: 'Real people handle disputes, replacements, and order issues — not bots.' },
-  { tag: 'Flexible', title: 'Easy Replacement', desc: 'Non-working credentials get replaced fast under our fair-use policy.' },
+  { tag: 'Best Value', title: 'Affordable Pricing', desc: 'Enterprise-grade cloud infrastructure at prices up to 40% lower than traditional providers.' },
+  { tag: 'Reliable', title: '99.9% Uptime', desc: 'High-availability nodes tested and monitored 24/7 so you can deploy with confidence.' },
+  { tag: 'Protected', title: 'Secure Delivery', desc: 'Encrypted root access and instant provisioning after payment confirmation.' },
+  { tag: 'Instant', title: 'Fast Deployment', desc: 'Get your servers and instances spun up and ready within minutes of purchase.' },
+  { tag: 'Managed', title: 'Human Support', desc: 'Real cloud engineers handle your support tickets and node issues — not bots.' },
+  { tag: 'Flexible', title: 'Easy Scaling', desc: 'Upgrade or replace your server resources fast with our streamlined management panel.' },
 ];
 
 const STATS = [
-  { value: '5000+', label: 'Orders Delivered' },
-  { value: '99.9%', label: 'Delivery Success' },
-  { value: '24/7', label: 'Support' },
-  { value: '40%', label: 'Lower Prices' },
+  { value: '5000+', label: 'Active Deployments' },
+  { value: '99.9%', label: 'Uptime Guarantee' },
+  { value: '24/7', label: 'Tech Support' },
+  { value: '40%', label: 'Lower Costs' },
 ];
 
 export default function Home() {
@@ -145,7 +145,7 @@ export default function Home() {
               </div>
               <div className="view-more-container">
                 <button className="btn-outline" onClick={() => window.location.href = '/storefront'}>
-                  Browse More Credentials
+                  Browse More Plans
                 </button>
               </div>
             </>
@@ -154,9 +154,9 @@ export default function Home() {
 
         {/* Trust badges strip */}
         <div className="trust-strip">
-          <div className="trust-item"><span className="dot" />Verified Accounts</div>
-          <div className="trust-item"><span className="dot" />Instant Delivery</div>
-          <div className="trust-item"><span className="dot" />Secure Checkout</div>
+          <div className="trust-item"><span className="dot" />Dedicated Resources</div>
+          <div className="trust-item"><span className="dot" />Instant Deployment</div>
+          <div className="trust-item"><span className="dot" />DDoS Protection</div>
           <div className="trust-item"><span className="dot" />4.9/5 Rating</div>
         </div>
 
@@ -164,8 +164,8 @@ export default function Home() {
         <section className="section">
           <div className="section-head">
             <span className="eyebrow">Why Choose Us</span>
-            <h2>Premium Credentials, <span className="accent">Fair Prices</span></h2>
-            <p>Verified accounts and licenses without the markup — managed by a team that actually responds.</p>
+            <h2>Premium Infrastructure, <span className="accent">Fair Prices</span></h2>
+            <p>High-performance servers and cloud environments without the enterprise markup — managed by a team that actually responds.</p>
           </div>
           <div className="feature-grid">
             {FEATURES.map((f, i) => (
@@ -194,14 +194,14 @@ export default function Home() {
         <section className="cta-section">
           <div className="cta-inner">
             <span className="eyebrow light">Get Started</span>
-            <h2>Ready to Grab a <span className="accent">Premium Account?</span></h2>
-            <p>Join thousands of buyers who chose quality without the markup.</p>
+            <h2>Ready to Deploy Your <span className="accent">Cloud Server?</span></h2>
+            <p>Join thousands of developers who chose high-performance infrastructure without the markup.</p>
             <div className="cta-buttons">
-              <button className="btn-primary" onClick={scrollToInventory}>Browse Inventory</button>
-              <button className="btn-outline" onClick={() => console.log('open chat')}>Chat for Best Price</button>
+              <button className="btn-primary" onClick={scrollToInventory}>Browse Plans</button>
+              <button className="btn-outline" onClick={() => console.log('open chat')}>Chat for Custom Specs</button>
             </div>
             <div className="cta-included">
-              <span>✔ Instant Delivery</span>
+              <span>✔ Instant Deployment</span>
               <span>✔ Secure Payment</span>
               <span>✔ No Hidden Costs</span>
             </div>

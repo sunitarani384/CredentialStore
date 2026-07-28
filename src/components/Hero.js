@@ -4,16 +4,17 @@ export default function Hero() {
     <section className="hero-section">
       <div className="hero-grid">
         {/* Left column — content */}
+        {/* Left column — content */}
         <div className="hero-content">
-          <span className="hero-badge"><span className="dot" />Live &amp; Verified Inventory</span>
+          <span className="hero-badge"><span className="dot" />Active Cloud Infrastructure</span>
 
           <h1 className="hero-title">
-            Secure. Verified. <span className="highlight">Instant.</span>
+            Scalable. Secure. <span className="highlight">Instant.</span>
           </h1>
 
           <p className="hero-subtitle">
-            Exclusive digital credentials, provisioned precisely once. Buy with
-            confidence — every account manually checked before it's listed.
+            Premium VPS and cloud hosting solutions, provisioned instantly. Build with
+            confidence — enterprise-grade infrastructure designed for ultimate performance and reliability.
           </p>
 
           <div className="hero-cta">
@@ -21,16 +22,16 @@ export default function Hero() {
               className="btn-primary"
               onClick={() => document.getElementById('inventory')?.scrollIntoView({ behavior: 'smooth' })}
             >
-              Browse Inventory
+              View Hosting Plans
             </button>
             <button className="btn-outline" onClick={() => console.log('open chat')}>
-              Chat for Best Price
+              Chat with an Expert
             </button>
           </div>
 
           <div className="hero-points">
-            <span>✔ Instant Delivery</span>
-            <span>✔ Secure Checkout</span>
+            <span>✔ Instant Deployment</span>
+            <span>✔ Enterprise Security</span>
             <span>✔ 24/7 Support</span>
           </div>
         </div>
